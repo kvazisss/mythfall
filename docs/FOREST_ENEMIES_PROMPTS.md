@@ -1,0 +1,19 @@
+# Промпты боевых поз волка и голема
+
+Использован встроенный image_gen. Ниже записаны промпты исходных листов поз.
+
+## wolf
+
+Исходник `assets/source/enemies/forest/forest_wolf_combat_poses_v01.png`. Референсы `assets/source/enemies/forest/forest_wolf_poses_v01.png`, `references/approved_forest_map.png`.
+
+```text
+Use case: stylized-concept. MYTHFALL original game asset, COMPLETELY transparent RGBA background. Match the first image as the exact character: lean slate blue gray stylized forest wolf, charcoal feet, cream lower jaw and chest, tiny amber eyes and ash-tipped long low tail. Preserve colors, crisp soft outlined flat cartoon and scale. Do not invent extra equipment or another animal. Exactly 4 columns by 3 rows, landscape sheet. Top row all poses facing SOUTH, looking down the page toward viewer, visible front. Middle row all poses facing EAST RIGHT in side profile, head at right. Bottom row all poses facing NORTH, away toward top of page, visible backs and tails, no eyes. Match steep orthographic overhead camera of source. Each full silhouette has generous transparent gutters, use only 60–70% of its cell and stay away from cell boundaries. No frame, grid lines, captions or labels. In EVERY row four poses left to right: column 1 ATTACK biting lunge, lowered body and muzzle projected toward facing direction, jaw visibly open whenever the camera sees the muzzle, front feet reaching forward; column 2 HIT recoil, head and shoulders lean away from strike, one forepaw lifted, surprised face when visible; column 3 DEATH OVERTURNED pose, full visible wolf collapsed low on its side with legs relaxed, closed eyes where visible, tail lying along ground, still recognizable and oriented in that row's direction, no injury; column 4 ACCELERATE sprint, a long low stretched gallop and forepaws reaching, tail streams backwards. No ground or shadow, no outline outside silhouette, no FX, no dust, no blood. Draw twelve distinct key poses and fit each pose completely in its own regular cell.
+```
+
+## golem
+
+Исходник `assets/source/enemies/forest/forest_golem_combat_poses_v01.png`. Референсы `assets/source/enemies/forest/forest_golem_poses_v01.png`, `references/approved_forest_map.png`.
+
+```text
+Use case: stylized-concept. MYTHFALL original game asset, completely transparent RGBA background. Match the first image exactly: massive squat blocky blue-gray slate stone golem, muted dark teal cracks, olive moss patches on both shoulder tops and head, tiny deep amber eyes, huge stone forearms and squat legs, clean flat cartoon shape. Exactly 4 columns by 3 rows, landscape sheet. Top row all poses facing SOUTH, looking down the page toward viewer, visible front. Middle row all poses facing EAST RIGHT in side profile, head at right. Bottom row all poses facing NORTH, away toward top of page, visible backs and tails, no eyes. Match steep orthographic overhead camera of source. Each full silhouette has generous transparent gutters, use only 60–70% of its cell and stay away from cell boundaries. No frame, grid lines, captions or labels. Four poses in each row from left to right: 1 ATTACK heavy arm slam, fist down and out in front touching invisible ground, body deep hinged crouch; 2 HIT recoil, chest and head leaning back, raised bent stone forearm; 3 DEATH collapsed into a coherent low pile of 6 large chunks with mossy headpiece clearly recognizable, eyes dark, contained composition, still oriented according to row; 4 WINDUP both arms raised above and apart over the head before a ground slam, feet still planted, full fists in frame. Keep the same width, moss and colors across all surviving poses, with the collapsed death pose suitably lower. Full body and hands inside own cell. No VFX, debris flying outside body, background, shadows, text or blood. Twelve clean separate silhouettes processed later by sprite pipeline.
+```

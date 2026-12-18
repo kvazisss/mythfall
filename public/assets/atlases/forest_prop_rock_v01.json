@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "forest_prop_rock_v01",
+  "assetId": "forest_prop_rock",
+  "image": "forest_prop_rock_v01.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "columns": 3,
+  "rows": 1,
+  "padding": 2,
+  "stride": 260,
+  "frameCount": 3,
+  "imageWidth": 780,
+  "imageHeight": 260,
+  "pivot": {
+    "x": 128,
+    "y": 220
+  },
+  "clips": {},
+  "frames": [
+    {
+      "index": 0,
+      "x": 2,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 1,
+      "x": 262,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 2,
+      "x": 522,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    }
+  ],
+  "sourcePath": "assets/source/biomes/forest/forest_rock_bank_v01.png",
+  "variants": [
+    0,
+    1,
+    2
+  ]
+}

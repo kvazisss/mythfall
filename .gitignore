@@ -1,0 +1,14 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+
+# Dependencies
+node_modules/
+
+# Heavy raw source art & local QA screenshots (runtime game uses public/assets/)
+/assets/
+/docs/visual/
+/references/

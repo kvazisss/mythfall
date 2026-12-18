@@ -1,0 +1,31 @@
+{
+  "image": "sky_north_materials_v01.png",
+  "width": 512,
+  "height": 512,
+  "frames": {
+    "meadow": {
+      "x": 0,
+      "y": 0,
+      "width": 256,
+      "height": 256
+    },
+    "worn": {
+      "x": 256,
+      "y": 0,
+      "width": 256,
+      "height": 256
+    },
+    "paving": {
+      "x": 0,
+      "y": 256,
+      "width": 256,
+      "height": 256
+    },
+    "cliff": {
+      "x": 256,
+      "y": 256,
+      "width": 256,
+      "height": 256
+    }
+  }
+}

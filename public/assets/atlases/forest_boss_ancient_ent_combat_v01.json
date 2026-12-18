@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "assetId": "forest_boss_ancient_ent",
+  "frameWidth": 512,
+  "frameHeight": 512,
+  "pivot": {
+    "x": 256,
+    "y": 432
+  },
+  "directions": [
+    "N",
+    "E",
+    "S",
+    "W"
+  ],
+  "pages": {
+    "locomotion": {
+      "image": "forest_boss_ancient_ent_locomotion_v01.png",
+      "metadata": "forest_boss_ancient_ent_locomotion_v01.json",
+      "frameCount": 48
+    },
+    "reactions": {
+      "image": "forest_boss_ancient_ent_reactions_v01.png",
+      "metadata": "forest_boss_ancient_ent_reactions_v01.json",
+      "frameCount": 48
+    },
+    "roots": {
+      "image": "forest_boss_ancient_ent_roots_v01.png",
+      "metadata": "forest_boss_ancient_ent_roots_v01.json",
+      "frameCount": 64
+    },
+    "arm_slam": {
+      "image": "forest_boss_ancient_ent_arm_slam_v01.png",
+      "metadata": "forest_boss_ancient_ent_arm_slam_v01.json",
+      "frameCount": 64
+    },
+    "wood_spikes": {
+      "image": "forest_boss_ancient_ent_wood_spikes_v01.png",
+      "metadata": "forest_boss_ancient_ent_wood_spikes_v01.json",
+      "frameCount": 64
+    },
+    "falling_branches": {
+      "image": "forest_boss_ancient_ent_falling_branches_v01.png",
+      "metadata": "forest_boss_ancient_ent_falling_branches_v01.json",
+      "frameCount": 64
+    }
+  },
+  "clipPages": {
+    "idle_n": "locomotion",
+    "walk_n": "locomotion",
+    "idle_e": "locomotion",
+    "walk_e": "locomotion",
+    "idle_s": "locomotion",
+    "walk_s": "locomotion",
+    "idle_w": "locomotion",
+    "walk_w": "locomotion",
+    "hit_n": "reactions",
+    "death_n": "reactions",
+    "hit_e": "reactions",
+    "death_e": "reactions",
+    "hit_s": "reactions",
+    "death_s": "reactions",
+    "hit_w": "reactions",
+    "death_w": "reactions",
+    "roots_windup_n": "roots",
+    "roots_n": "roots",
+    "roots_recovery_n": "roots",
+    "roots_windup_e": "roots",
+    "roots_e": "roots",
+    "roots_recovery_e": "roots",
+    "roots_windup_s": "roots",
+    "roots_s": "roots",
+    "roots_recovery_s": "roots",
+    "roots_windup_w": "roots",
+    "roots_w": "roots",
+    "roots_recovery_w": "roots",
+    "arm_slam_windup_n": "arm_slam",
+    "arm_slam_n": "arm_slam",
+    "arm_slam_recovery_n": "arm_slam",
+    "arm_slam_windup_e": "arm_slam",
+    "arm_slam_e": "arm_slam",
+    "arm_slam_recovery_e": "arm_slam",
+    "arm_slam_windup_s": "arm_slam",
+    "arm_slam_s": "arm_slam",
+    "arm_slam_recovery_s": "arm_slam",
+    "arm_slam_windup_w": "arm_slam",
+    "arm_slam_w": "arm_slam",
+    "arm_slam_recovery_w": "arm_slam",
+    "wood_spikes_windup_n": "wood_spikes",
+    "wood_spikes_n": "wood_spikes",
+    "wood_spikes_recovery_n": "wood_spikes",
+    "wood_spikes_windup_e": "wood_spikes",
+    "wood_spikes_e": "wood_spikes",
+    "wood_spikes_recovery_e": "wood_spikes",
+    "wood_spikes_windup_s": "wood_spikes",
+    "wood_spikes_s": "wood_spikes",
+    "wood_spikes_recovery_s": "wood_spikes",
+    "wood_spikes_windup_w": "wood_spikes",
+    "wood_spikes_w": "wood_spikes",
+    "wood_spikes_recovery_w": "wood_spikes",
+    "falling_branches_windup_n": "falling_branches",
+    "falling_branches_n": "falling_branches",
+    "falling_branches_recovery_n": "falling_branches",
+    "falling_branches_windup_e": "falling_branches",
+    "falling_branches_e": "falling_branches",
+    "falling_branches_recovery_e": "falling_branches",
+    "falling_branches_windup_s": "falling_branches",
+    "falling_branches_s": "falling_branches",
+    "falling_branches_recovery_s": "falling_branches",
+    "falling_branches_windup_w": "falling_branches",
+    "falling_branches_w": "falling_branches",
+    "falling_branches_recovery_w": "falling_branches"
+  },
+  "attacks": {
+    "roots": {
+      "actorPage": "roots",
+      "effects": "forest_boss_ancient_ent_attack_1_v01.json",
+      "telegraph": "forest_boss_ancient_ent_attack_1_telegraph_v01.json"
+    },
+    "arm_slam": {
+      "actorPage": "arm_slam",
+      "effects": "forest_boss_ancient_ent_attack_2_v01.json",
+      "telegraph": "forest_boss_ancient_ent_attack_2_telegraph_v01.json"
+    },
+    "wood_spikes": {
+      "actorPage": "wood_spikes",
+      "effects": "forest_boss_ancient_ent_attack_3_v01.json",
+      "telegraph": "forest_boss_ancient_ent_attack_3_telegraph_v01.json"
+    },
+    "falling_branches": {
+      "actorPage": "falling_branches",
+      "effects": "forest_boss_ancient_ent_attack_4_v01.json",
+      "telegraph": "forest_boss_ancient_ent_attack_4_telegraph_v01.json"
+    }
+  },
+  "deathEnd": "despawn_ready"
+}

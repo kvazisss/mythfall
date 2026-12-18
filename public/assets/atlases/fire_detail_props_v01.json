@@ -1,0 +1,91 @@
+{
+    "image":  "fire_detail_props_v01.png",
+    "width":  1024,
+    "height":  512,
+    "pivot":  {
+                  "x":  128,
+                  "y":  236
+              },
+    "frames":  {
+                   "forge":  {
+                                 "x":  0,
+                                 "y":  0,
+                                 "width":  256,
+                                 "height":  256,
+                                 "pivot":  {
+                                               "x":  128,
+                                               "y":  236
+                                           }
+                             },
+                   "arch":  {
+                                "x":  256,
+                                "y":  0,
+                                "width":  256,
+                                "height":  256,
+                                "pivot":  {
+                                              "x":  128,
+                                              "y":  236
+                                          }
+                            },
+                   "crystalCluster":  {
+                                          "x":  512,
+                                          "y":  0,
+                                          "width":  256,
+                                          "height":  256,
+                                          "pivot":  {
+                                                        "x":  128,
+                                                        "y":  236
+                                                    }
+                                      },
+                   "basaltSpire":  {
+                                       "x":  768,
+                                       "y":  0,
+                                       "width":  256,
+                                       "height":  256,
+                                       "pivot":  {
+                                                     "x":  128,
+                                                     "y":  236
+                                                 }
+                                   },
+                   "brazier":  {
+                                   "x":  0,
+                                   "y":  256,
+                                   "width":  256,
+                                   "height":  256,
+                                   "pivot":  {
+                                                 "x":  128,
+                                                 "y":  236
+                                             }
+                               },
+                   "charredTree":  {
+                                       "x":  256,
+                                       "y":  256,
+                                       "width":  256,
+                                       "height":  256,
+                                       "pivot":  {
+                                                     "x":  128,
+                                                     "y":  236
+                                                 }
+                                   },
+                   "bannerPillar":  {
+                                        "x":  512,
+                                        "y":  256,
+                                        "width":  256,
+                                        "height":  256,
+                                        "pivot":  {
+                                                      "x":  128,
+                                                      "y":  236
+                                                  }
+                                    },
+                   "fireBush":  {
+                                    "x":  768,
+                                    "y":  256,
+                                    "width":  256,
+                                    "height":  256,
+                                    "pivot":  {
+                                                  "x":  128,
+                                                  "y":  236
+                                              }
+                                }
+               }
+}

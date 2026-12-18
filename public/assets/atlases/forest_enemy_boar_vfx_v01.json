@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "id": "forest_enemy_boar_vfx_v01",
+  "assetId": "forest_enemy_boar_vfx",
+  "image": "forest_enemy_boar_vfx_v01.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "columns": 6,
+  "rows": 3,
+  "padding": 2,
+  "stride": 260,
+  "frameCount": 18,
+  "imageWidth": 1560,
+  "imageHeight": 780,
+  "pivot": {
+    "y": 128,
+    "x": 128
+  },
+  "clips": {
+    "line_warning": {
+      "name": "line_warning",
+      "direction": "E",
+      "fps": 12,
+      "loop": false,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "events": []
+    },
+    "dash_trail": {
+      "name": "dash_trail",
+      "direction": "E",
+      "fps": 16,
+      "loop": false,
+      "frames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "events": []
+    },
+    "impact": {
+      "name": "impact",
+      "direction": "E",
+      "fps": 16,
+      "loop": false,
+      "frames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "events": []
+    }
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 2,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 1,
+      "x": 262,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 2,
+      "x": 522,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 3,
+      "x": 782,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 4,
+      "x": 1042,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 5,
+      "x": 1302,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 6,
+      "x": 2,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 7,
+      "x": 262,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 8,
+      "x": 522,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 9,
+      "x": 782,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 10,
+      "x": 1042,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 11,
+      "x": 1302,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 12,
+      "x": 2,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 13,
+      "x": 262,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 14,
+      "x": 522,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 15,
+      "x": 782,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 16,
+      "x": 1042,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 17,
+      "x": 1302,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    }
+  ],
+  "render": {
+    "blend": "normal",
+    "space": "world",
+    "clipAnchors": {
+      "line_warning": "charger_ground_at_windup",
+      "dash_trail": "ground_sample_at_emit",
+      "impact": "stop_ground"
+    },
+    "phaseSync": {
+      "line_warning": {
+        "start": "windup_start",
+        "stop": "dash_start",
+        "rotateFrom": "E",
+        "holdLastFrameUntil": "dash_start",
+        "nominalPath": {
+          "centerY": 128,
+          "startX": 136,
+          "widthPx": 18,
+          "endX": 231
+        }
+      },
+      "dash_trail": {
+        "start": "dash_start",
+        "stop": "brake_start",
+        "rotateFrom": "E",
+        "stopMode": "stop_emitting"
+      },
+      "impact": {
+        "start": "brake_start",
+        "rotateFrom": "E"
+      }
+    }
+  },
+  "source": {
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "packs": [
+      "https://kenney.nl/assets/particle-pack"
+    ]
+  }
+}

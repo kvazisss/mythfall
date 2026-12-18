@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "id": "forest_mushroom_shot_kenney_v02",
+  "assetId": "forest_enemy_mushroom_vfx",
+  "image": "forest_mushroom_shot_kenney_v02.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "columns": 6,
+  "rows": 3,
+  "padding": 2,
+  "stride": 260,
+  "frameCount": 18,
+  "imageWidth": 1560,
+  "imageHeight": 780,
+  "pivot": {
+    "x": 128,
+    "y": 128
+  },
+  "clips": {
+    "projectile": {
+      "name": "projectile",
+      "direction": "omni",
+      "fps": 12,
+      "loop": true,
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "events": []
+    },
+    "trail": {
+      "name": "trail",
+      "direction": "E",
+      "fps": 16,
+      "loop": false,
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "events": []
+    },
+    "impact": {
+      "name": "impact",
+      "direction": "omni",
+      "fps": 16,
+      "loop": false,
+      "frames": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "events": []
+    },
+    "charge": {
+      "name": "charge",
+      "direction": "omni",
+      "fps": 12,
+      "loop": false,
+      "frames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "events": []
+    }
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 2,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 1,
+      "x": 262,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 2,
+      "x": 522,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 3,
+      "x": 782,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 4,
+      "x": 1042,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 5,
+      "x": 1302,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 6,
+      "x": 2,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 7,
+      "x": 262,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 8,
+      "x": 522,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 9,
+      "x": 782,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 10,
+      "x": 1042,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 11,
+      "x": 1302,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 12,
+      "x": 2,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 13,
+      "x": 262,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 14,
+      "x": 522,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 15,
+      "x": 782,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 16,
+      "x": 1042,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 17,
+      "x": 1302,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    }
+  ],
+  "render": {
+    "blend": "normal",
+    "space": "world",
+    "clipAnchors": {
+      "projectile": "projectile_center",
+      "trail": "world_position_at_emit",
+      "impact": "projectile_impact",
+      "charge": "actor_weapon_anchor"
+    },
+    "charge": {
+      "holdLastFrameUntil": "release",
+      "start": "charge_start",
+      "stop": "release"
+    }
+  },
+  "source": {
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "packs": [
+      "https://kenney.nl/assets/particle-pack"
+    ]
+  }
+}

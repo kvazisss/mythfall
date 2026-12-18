@@ -1,0 +1,31 @@
+{
+    "image":  "fire_materials_v01.png",
+    "width":  512,
+    "height":  512,
+    "frames":  {
+                   "ground":  {
+                                  "x":  0,
+                                  "y":  0,
+                                  "width":  256,
+                                  "height":  256
+                              },
+                   "path":  {
+                                "x":  256,
+                                "y":  0,
+                                "width":  256,
+                                "height":  256
+                            },
+                   "basalt":  {
+                                  "x":  0,
+                                  "y":  256,
+                                  "width":  256,
+                                  "height":  256
+                              },
+                   "lava":  {
+                                "x":  256,
+                                "y":  256,
+                                "width":  256,
+                                "height":  256
+                            }
+               }
+}

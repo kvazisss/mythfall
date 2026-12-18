@@ -1,0 +1,97 @@
+{
+  "image": "forest_ground_transitions.png",
+  "tileWidth": 128,
+  "tileHeight": 128,
+  "columns": 4,
+  "rows": 4,
+  "cornerBits": {
+    "nw": 1,
+    "ne": 2,
+    "se": 4,
+    "sw": 8
+  },
+  "setBitMaterial": "forest_tile_path",
+  "unsetBitMaterial": "forest_tile_forest_floor",
+  "tiles": [
+    {
+      "mask": 0,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "mask": 1,
+      "x": 128,
+      "y": 0
+    },
+    {
+      "mask": 2,
+      "x": 256,
+      "y": 0
+    },
+    {
+      "mask": 3,
+      "x": 384,
+      "y": 0
+    },
+    {
+      "mask": 4,
+      "x": 0,
+      "y": 128
+    },
+    {
+      "mask": 5,
+      "x": 128,
+      "y": 128
+    },
+    {
+      "mask": 6,
+      "x": 256,
+      "y": 128
+    },
+    {
+      "mask": 7,
+      "x": 384,
+      "y": 128
+    },
+    {
+      "mask": 8,
+      "x": 0,
+      "y": 256
+    },
+    {
+      "mask": 9,
+      "x": 128,
+      "y": 256
+    },
+    {
+      "mask": 10,
+      "x": 256,
+      "y": 256
+    },
+    {
+      "mask": 11,
+      "x": 384,
+      "y": 256
+    },
+    {
+      "mask": 12,
+      "x": 0,
+      "y": 384
+    },
+    {
+      "mask": 13,
+      "x": 128,
+      "y": 384
+    },
+    {
+      "mask": 14,
+      "x": 256,
+      "y": 384
+    },
+    {
+      "mask": 15,
+      "x": 384,
+      "y": 384
+    }
+  ]
+}

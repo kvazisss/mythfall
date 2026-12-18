@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "forest_prop_rune_tree_v01",
+  "assetId": "forest_prop_rune_tree",
+  "image": "forest_prop_rune_tree_v01.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "columns": 1,
+  "rows": 1,
+  "padding": 2,
+  "stride": 260,
+  "frameCount": 1,
+  "imageWidth": 260,
+  "imageHeight": 260,
+  "pivot": {
+    "x": 128,
+    "y": 220
+  },
+  "clips": {},
+  "frames": [
+    {
+      "index": 0,
+      "x": 2,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    }
+  ],
+  "sourcePath": "assets/source/biomes/forest/forest_props_v01.png",
+  "variants": [
+    0
+  ]
+}

@@ -1,0 +1,1304 @@
+(() => {
+  "use strict";
+  const circle = Math.PI * 2;
+  const fire  = { ink: "#4a1208", deep: "#c43312", mid: "#ff6e24", bright: "#ffba42", core: "#fff4b8" };
+  const water = { ink: "#0c3558", abyss: "#0d4f82", deep: "#1878b8", blue: "#32b6ea", aqua: "#76f0ff", foam: "#f0feff", mint: "#7df7c4" };
+  const earth = { dark: "#43342f", mid: "#7b6252", sand: "#c79e6b", light: "#edd2a4", rune: "#ffd566", outline: "#241915" };
+  const air   = { deep: "#2ea899", teal: "#68ebd0", mint: "#b6ffe6", white: "#f2fffb" };
+
+  const easeOutCubic = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+  const easeOutQuart = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 4);
+  const easeOutBack = t => { const c = 1.70158, x = Math.min(1, Math.max(0, t)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
+
+  function loadImg(path) {
+    if (typeof Image === "undefined") return null;
+    const img = new Image();
+    img.src = path;
+    return img;
+  }
+  const imgReady = img => Boolean(img && img.complete && img.naturalWidth > 0);
+
+  // High-detail black-matte RGBA VFX atlases (4x2 of 256x256 per god)
+  const vfxAtlases = {
+    ignis:  loadImg("../public/assets/atlases/ignis_vfx_v01.png"),
+    nerea:  loadImg("../public/assets/atlases/nerea_vfx_v01.png"),
+    terra:  loadImg("../public/assets/atlases/terra_vfx_v01.png"),
+    zephyr: loadImg("../public/assets/atlases/zephyr_vfx_v01.png"),
+  };
+  const phantomImgs = {
+    ignis:  loadImg("../public/assets/atlases/god_phantom_ignis_v01.png"),
+    nerea:  loadImg("../public/assets/atlases/god_phantom_nerea_v01.png"),
+    terra:  loadImg("../public/assets/atlases/god_phantom_terra_v01.png"),
+    zephyr: loadImg("../public/assets/atlases/god_phantom_zephyr_v01.png"),
+  };
+  const godAuraColors = {
+    ignis:  { core: "rgba(255, 168, 64, 0.78)", mid: "rgba(235, 78, 24, 0.34)", spark: "#ffd26a" },
+    nerea:  { core: "rgba(130, 245, 255, 0.78)", mid: "rgba(38, 178, 240, 0.34)", spark: "#9ef6ff" },
+    terra:  { core: "rgba(255, 214, 102, 0.78)", mid: "rgba(196, 134, 42, 0.34)", spark: "#ffe28a" },
+    zephyr: { core: "rgba(154, 255, 224, 0.78)", mid: "rgba(62, 214, 174, 0.34)", spark: "#c8ffef" },
+  };
+  const cellFrames = {
+    ignis: {
+      fireball: { x: 0, y: 0 }, ring: { x: 256, y: 0 }, meteor: { x: 512, y: 0 }, blade: { x: 768, y: 0 },
+      phoenix: { x: 0, y: 256 }, trail: { x: 256, y: 256 }, volcano: { x: 512, y: 256 }, breath: { x: 768, y: 256 },
+    },
+    nerea: {
+      splash: { x: 0, y: 0 }, whirlpool: { x: 256, y: 0 }, wave: { x: 512, y: 0 }, geyser: { x: 768, y: 0 },
+      elemental: { x: 0, y: 256 }, whip: { x: 256, y: 256 }, blade: { x: 512, y: 256 }, cloud: { x: 768, y: 256 },
+    },
+    terra: {
+      boulder: { x: 0, y: 0 }, quake: { x: 256, y: 0 }, spikes: { x: 512, y: 0 }, stone: { x: 768, y: 0 },
+      golem: { x: 0, y: 256 }, hail: { x: 256, y: 256 }, shockwave: { x: 512, y: 256 }, hammer: { x: 768, y: 256 },
+    },
+    zephyr: {
+      slash: { x: 0, y: 0 }, tornado: { x: 256, y: 0 }, gust: { x: 512, y: 0 }, feather: { x: 768, y: 0 },
+      spirit: { x: 0, y: 256 }, vortex: { x: 256, y: 256 }, volley: { x: 512, y: 256 }, storm: { x: 768, y: 256 },
+    },
+  };
+
+  // Map every Pantheon attack ID to its God key for the grouped Hero Phantom Choir
+  const attackToGod = {
+    fireball: "ignis", ring: "ignis", ignis_meteor_shower_icon: "ignis", ignis_fire_blades_icon: "ignis",
+    ignis_phoenix_icon: "ignis", ignis_fire_trail_icon: "ignis", ignis_volcano_icon: "ignis", ignis_fire_breath_icon: "ignis",
+    sphere: "nerea", whirlpool: "nerea", nerea_tidal_wave_icon: "nerea", nerea_orbital_drops_icon: "nerea",
+    nerea_water_elemental_icon: "nerea", nerea_geyser_icon: "nerea", nerea_water_whip_icon: "nerea", nerea_healing_rain_icon: "nerea",
+    boulder: "terra", quake: "terra", terra_stone_spikes_icon: "terra", terra_orbital_stones_icon: "terra",
+    terra_lesser_golem_icon: "terra", terra_stone_hail_icon: "terra", terra_shockwave_icon: "terra", terra_stone_hammer_icon: "terra",
+    blade: "zephyr", tornado: "zephyr", zephyr_wind_gust_icon: "zephyr", zephyr_orbital_feathers_icon: "zephyr",
+    zephyr_air_spirit_icon: "zephyr", zephyr_vortex_trail_icon: "zephyr", zephyr_air_volley_icon: "zephyr", zephyr_cutting_storm_icon: "zephyr",
+  };
+  const godOrder = ["ignis", "nerea", "terra", "zephyr"];
+
+  // Smooth per-run phantom choir state (resets if run.elapsed goes backwards)
+  const phantomState = {
+    lastTime: -1,
+    ignis:  { started: -9, until: -9 },
+    nerea:  { started: -9, until: -9 },
+    terra:  { started: -9, until: -9 },
+    zephyr: { started: -9, until: -9 },
+  };
+
+  function drawVfx(ctx, god, key, dx, dy, dw, dh, screenGlow = 0) {
+    const img = vfxAtlases[god];
+    if (!imgReady(img)) return false;
+    const f = cellFrames[god]?.[key];
+    if (!f) return false;
+    ctx.drawImage(img, f.x, f.y, 256, 256, dx, dy, dw, dh);
+    if (screenGlow > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha *= screenGlow;
+      ctx.drawImage(img, f.x, f.y, 256, 256, dx, dy, dw, dh);
+      ctx.restore();
+    }
+    return true;
+  }
+
+  function oval(ctx, x, y, rx, ry) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, Math.max(.5, rx), Math.max(.5, ry), 0, 0, circle);
+  }
+
+  function star(ctx, x, y, size) {
+    ctx.moveTo(x, y - size);
+    ctx.lineTo(x + size * .36, y - size * .36);
+    ctx.lineTo(x + size, y);
+    ctx.lineTo(x + size * .36, y + size * .36);
+    ctx.lineTo(x, y + size);
+    ctx.lineTo(x - size * .36, y + size * .36);
+    ctx.lineTo(x - size, y);
+    ctx.lineTo(x - size * .36, y - size * .36);
+    ctx.closePath();
+  }
+
+  function drop(ctx, x, y, scale, color = water.aqua, angle = 0) {
+    if (scale <= .04) return;
+    ctx.save();
+    ctx.translate(x, y);
+    if (angle) ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = water.ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.bezierCurveTo(8, -2, 9, 8, 0, 10);
+    ctx.bezierCurveTo(-9, 8, -8, -2, 0, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffffdd";
+    oval(ctx, -2.5, 1, 2, 3.6);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function sparkBurst(ctx, count, r, t, color, rise = 24) {
+    const pop = easeOutCubic(t);
+    ctx.save();
+    ctx.fillStyle = color;
+    for (let i = 0; i < count; i++) {
+      const a = i * circle / count + (i % 2 ? .22 : -.14);
+      const d = r * (.24 + .82 * pop);
+      const x = Math.cos(a) * d, y = Math.sin(a) * d * .72 - Math.sin(t * Math.PI) * (rise + (i % 3) * 10);
+      ctx.globalAlpha = Math.max(0, 1 - t * .88);
+      ctx.beginPath();
+      oval(ctx, x, y, (3.2 - (i % 3) * .5) * (1 - t * .55), (3.2 - (i % 3) * .5) * (1 - t * .55));
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function circleWarning(ctx, r, color, time = 0) {
+    ctx.save();
+    ctx.fillStyle = color + "1e";
+    oval(ctx, 0, 0, r, r * .72);
+    ctx.fill();
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -time * 32;
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = color;
+    oval(ctx, 0, 0, r, r * .72);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const pRing = (time * 2.1) % 1;
+    ctx.globalAlpha *= (1 - pRing) * .7;
+    ctx.lineWidth = 2;
+    oval(ctx, 0, 0, r * (.22 + .78 * pRing), r * (.16 + .56 * pRing));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function healPlus(ctx, x, y, size) {
+    const t = size * .34;
+    ctx.beginPath();
+    ctx.rect(x - t, y - size, t * 2, size * 2);
+    ctx.rect(x - size, y - t, size * 2, t * 2);
+    ctx.fill();
+  }
+
+  // Grouped Spectral God Phantom Choir floating symmetrically above the Hero!
+  function drawHeroPhantoms(ctx, run, anchor, time) {
+    if (time < phantomState.lastTime - .1) {
+      for (const g of godOrder) { phantomState[g].started = -9; phantomState[g].until = -9; }
+    }
+    phantomState.lastTime = time;
+
+    // Detect active god casts from recent flashes or active summons/orbits
+    const triggered = new Set();
+    for (const f of run.flashes ?? []) {
+      if (!f.pantheon) continue;
+      const g = attackToGod[f.pantheon];
+      if (g && (f.max - f.ttl) < .26) triggered.add(g);
+    }
+    for (const field of run.pantheonFields ?? []) {
+      const g = attackToGod[field.attack?.id];
+      if (g && (time - field.started) < .32) triggered.add(g);
+    }
+    for (const g of triggered) {
+      const st = phantomState[g];
+      if (st.until < time) st.started = time;
+      st.until = Math.max(st.until, time + 1.15);
+    }
+
+    const active = godOrder.filter(g => phantomState[g].until > time && imgReady(phantomImgs[g]));
+    if (!active.length) return;
+
+    // Symmetrical Pantheon arc formation above the hero (1, 2, 3, or 4 gods grouped cleanly!)
+    const layouts = {
+      1: [{ dx: 0,    dy: -84, size: 102 }],
+      2: [{ dx: -52,  dy: -76, size: 92 }, { dx: 52,  dy: -76, size: 92 }],
+      3: [{ dx: -82,  dy: -64, size: 86 }, { dx: 0,   dy: -92, size: 94 }, { dx: 82,  dy: -64, size: 86 }],
+      4: [{ dx: -108, dy: -56, size: 80 }, { dx: -38, dy: -88, size: 88 }, { dx: 38,  dy: -88, size: 88 }, { dx: 108, dy: -56, size: 80 }],
+    };
+    const slots = layouts[active.length];
+
+    ctx.save();
+    ctx.translate(anchor.x, anchor.y);
+
+    // Subtle radiant Pantheon constellation arc linking 2+ manifested gods
+    if (active.length >= 2) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = "rgba(255, 240, 196, 0.28)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(slots[0].dx, slots[0].dy);
+      for (let i = 1; i < slots.length; i++) ctx.lineTo(slots[i].dx, slots[i].dy);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = 0; i < active.length; i++) {
+      const g = active[i];
+      const st = phantomState[g];
+      const slot = slots[i];
+      const enter = easeOutCubic(Math.min(1, (time - st.started) / .24));
+      const exit = Math.min(1, (st.until - time) / .38);
+      const alpha = Math.max(0, Math.min(1, enter * exit)) * .90;
+      if (alpha <= .02) continue;
+
+      const hover = Math.sin(time * 4.4 + i * 1.6) * 4.5;
+      const rise = (1 - enter) * 20 - (1 - exit) * 16;
+      const sc = .76 + .26 * enter;
+      const sz = slot.size * sc;
+      const px = slot.dx, py = slot.dy + hover + rise;
+      const aura = godAuraColors[g];
+
+      ctx.save();
+      ctx.translate(px, py);
+
+      // Soft elemental aura halo behind the deity
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = alpha * .58;
+      const halo = ctx.createRadialGradient(0, -sz * .04, 4, 0, -sz * .04, sz * .62);
+      halo.addColorStop(0, aura.core);
+      halo.addColorStop(.52, aura.mid);
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      oval(ctx, 0, -sz * .04, sz * .62, sz * .62);
+      ctx.fill();
+      ctx.restore();
+
+      // Main high-detail spectral phantom sprite
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(phantomImgs[g], -sz * .5, -sz * .54, sz, sz);
+      // Additive divine shimmer pass
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = alpha * .32;
+      ctx.drawImage(phantomImgs[g], -sz * .5, -sz * .54, sz, sz);
+
+      // Rising elemental motes around each manifested god
+      ctx.fillStyle = aura.spark;
+      for (let k = 0; k < 3; k++) {
+        const p = (time * 1.15 + k * .33 + i * .2) % 1;
+        ctx.globalAlpha = alpha * Math.sin(p * Math.PI) * .9;
+        oval(ctx, Math.sin(time * 3.5 + k * 2.2 + i) * sz * .32, sz * .26 - p * sz * .78, 2.2, 2.2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  globalThis.createPantheonEffects = clip => ({
+    drawHeroPhantoms,
+    orbit: {
+      ignis_fire_blades_icon: (ctx, point, angle) => {
+        ctx.save();
+        ctx.translate(point.x, point.y);
+        ctx.rotate(angle + Math.PI / 2);
+        drawVfx(ctx, "ignis", "blade", -26, -26, 52, 52, .42);
+        ctx.restore();
+      },
+      nerea_orbital_drops_icon: (ctx, point, angle) => {
+        ctx.save();
+        ctx.translate(point.x, point.y);
+        // Align the curved hydro-blade spine cleanly along the orbital tangent
+        ctx.rotate(angle + Math.PI / 2 - .62);
+        drawVfx(ctx, "nerea", "blade", -24, -24, 48, 48, .38);
+        ctx.restore();
+      },
+      terra_orbital_stones_icon: (ctx, point, angle, time = 0) => {
+        ctx.save();
+        ctx.translate(point.x, point.y);
+        ctx.rotate(angle * .4 + time * 1.8);
+        drawVfx(ctx, "terra", "stone", -24, -24, 48, 48, .32);
+        ctx.restore();
+      },
+      zephyr_orbital_feathers_icon: (ctx, point, angle) => {
+        ctx.save();
+        ctx.translate(point.x, point.y);
+        ctx.rotate(angle + Math.PI / 2);
+        drawVfx(ctx, "zephyr", "feather", -26, -26, 52, 52, .38);
+        ctx.restore();
+      },
+    },
+    summon(ctx, field, time) {
+      const { attack, x, y } = field;
+      ctx.save();
+      ctx.translate(x, y);
+      if (attack.id === "ignis_phoenix_icon") {
+        const bob = -30 + Math.sin(time * 6.5) * 6;
+        const wingPulse = 1 + .08 * Math.sin(time * 16);
+        ctx.fillStyle = "rgba(255, 138, 42, 0.30)";
+        oval(ctx, 0, 2, 28, 10); ctx.fill();
+        ctx.save();
+        ctx.translate(0, bob);
+        ctx.scale(wingPulse, 2 - wingPulse);
+        drawVfx(ctx, "ignis", "phoenix", -44, -44, 88, 88, .44);
+        ctx.restore();
+        for (let i = 0; i < 4; i++) {
+          const p = (time * 1.3 + i * .25) % 1;
+          ctx.globalAlpha = Math.sin(p * Math.PI) * .9;
+          ctx.fillStyle = i % 2 ? fire.core : fire.bright;
+          oval(ctx, Math.sin(time * 5 + i * 2) * 20, -4 - p * 48, 2.2, 2.2); ctx.fill();
+        }
+      } else if (attack.id === "nerea_water_elemental_icon") {
+        const bob = Math.sin(time * 5.2) * 5;
+        const poolG = ctx.createRadialGradient(0, 4, 2, 0, 4, 34);
+        poolG.addColorStop(0, "rgba(118, 240, 255, 0.48)");
+        poolG.addColorStop(.65, "rgba(24, 120, 184, 0.28)");
+        poolG.addColorStop(1, "rgba(24, 120, 184, 0)");
+        ctx.fillStyle = poolG;
+        oval(ctx, 0, 4, 34, 13); ctx.fill();
+        ctx.strokeStyle = water.aqua; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 4, 24 + Math.sin(time * 6) * 3, 8.5, 0, time * 4.2, time * 4.2 + 4.6); ctx.stroke();
+        drawVfx(ctx, "nerea", "elemental", -40, -68 + bob, 80, 80, .32);
+        for (let i = 0; i < 4; i++) {
+          const p = (time * 1.15 + i * .25) % 1;
+          ctx.globalAlpha = Math.sin(p * Math.PI) * .9;
+          ctx.fillStyle = water.foam;
+          oval(ctx, Math.sin(time * 4 + i * 2.1) * 20, -2 - p * 46, 2.2, 2.2); ctx.fill();
+        }
+      } else if (attack.id === "terra_lesser_golem_icon") {
+        const stomp = Math.abs(Math.sin(time * 4.5)) * 3.5;
+        ctx.fillStyle = "rgba(255, 206, 92, 0.26)";
+        oval(ctx, 0, 4, 30, 11); ctx.fill();
+        ctx.strokeStyle = earth.rune; ctx.lineWidth = 2;
+        oval(ctx, 0, 4, 24 + Math.sin(time * 5) * 2.5, 8.5); ctx.stroke();
+        drawVfx(ctx, "terra", "golem", -40, -66 - stomp, 80, 80, .28);
+      } else if (attack.id === "zephyr_air_spirit_icon") {
+        const bob = -14 + Math.sin(time * 6.8) * 6;
+        ctx.strokeStyle = air.mint; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(0, bob + 12, 26, 9, -.12, time * 6, time * 6 + 4.8); ctx.stroke();
+        ctx.strokeStyle = air.white; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0, bob + 4, 18, 6, .15, -time * 7, -time * 7 + 4.2); ctx.stroke();
+        drawVfx(ctx, "zephyr", "spirit", -38, -56 + bob, 76, 76, .38);
+      }
+      ctx.restore();
+    },
+
+    effects: {
+      // ==================== 1. IGNIS (FIRE) ====================
+      fireball(ctx, e, time, t) {
+        const r = e.radius, pop = easeOutCubic(t), burst = easeOutBack(Math.min(1, t * 2.3));
+        const fade = 1 - Math.pow(t, 1.9);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        // Expanding fiery shockwave ring
+        ctx.strokeStyle = fire.bright; ctx.lineWidth = 4 * (1 - t * .7);
+        oval(ctx, 0, 2, r * (.24 + .82 * pop), r * (.18 + .62 * pop)); ctx.stroke();
+        // High-detail explosive fireball burst spinning subtly
+        ctx.save();
+        ctx.rotate(t * .45);
+        const sz = r * (1.42 + .85 * burst);
+        drawVfx(ctx, "ignis", "fireball", -sz * .5, -sz * .52, sz, sz, .48);
+        ctx.restore();
+        sparkBurst(ctx, 10, r, t, fire.core, 28);
+        ctx.restore();
+      },
+      ring(ctx, e, time, t) {
+        const r = e.radius;
+        const enter = easeOutCubic(Math.min(1, t * 4));
+        const exit = t > .82 ? 1 - (t - .82) / .18 : 1;
+        const spin = time * 3.2 + (e.pulse ?? 0) * .9;
+        ctx.save();
+        ctx.globalAlpha *= enter * exit;
+        // Keep the ring locked flat on the ground in 3/4 top-down perspective
+        ctx.scale(1, .78);
+
+        // Glowing circular molten ember track on the ground
+        const track = ctx.createRadialGradient(0, 0, r * .72, 0, 0, r * 1.12);
+        track.addColorStop(0, "rgba(255, 110, 36, 0)");
+        track.addColorStop(.55, "rgba(255, 110, 36, 0.34)");
+        track.addColorStop(.82, "rgba(255, 190, 66, 0.52)");
+        track.addColorStop(1, "rgba(255, 110, 36, 0)");
+        ctx.fillStyle = track;
+        oval(ctx, 0, 0, r * 1.12, r * 1.12);
+        ctx.fill();
+
+        // Crisp revolving dashed molten ring lines
+        ctx.strokeStyle = fire.mid;
+        ctx.lineWidth = 6;
+        oval(ctx, 0, 0, r, r);
+        ctx.stroke();
+        ctx.strokeStyle = fire.core;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([18, 12]);
+        ctx.lineDashOffset = -spin * r * .6;
+        oval(ctx, 0, 0, r, r);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 10 high-bit flame bursts continuously revolving around the circle!
+        const flames = 10;
+        const flameSz = Math.max(42, r * .52);
+        for (let i = 0; i < flames; i++) {
+          const a = i * circle / flames + spin;
+          const fx = Math.cos(a) * r, fy = Math.sin(a) * r;
+          const flick = .88 + .18 * Math.sin(time * 16 + i * 1.7);
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(a + Math.PI / 2);
+          drawVfx(ctx, "ignis", "fireball", -flameSz * .5 * flick, -flameSz * .5 * flick, flameSz * flick, flameSz * flick, .42);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      ignis_meteor_shower_icon(ctx, e, time, t) {
+        const r = e.radius;
+        const px = e.prepare ? 0 : (e.pulse - 1) * r * .24;
+        if (e.prepare) {
+          circleWarning(ctx, r, fire.bright, time);
+          // Falling blazing meteor streak approaching impact
+          const fall = easeOutCubic(t);
+          const sx = -r * .72 * (1 - fall), sy = -r * 1.45 * (1 - fall);
+          ctx.save();
+          ctx.strokeStyle = fire.mid; ctx.lineWidth = 10; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(sx - 44, sy - 76); ctx.lineTo(sx, sy); ctx.stroke();
+          ctx.strokeStyle = fire.core; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(sx - 24, sy - 42); ctx.lineTo(sx, sy); ctx.stroke();
+          drawVfx(ctx, "ignis", "fireball", sx - 28, sy - 28, 56, 56, .55);
+          ctx.restore();
+          return;
+        }
+        const pop = easeOutCubic(t), burst = easeOutBack(Math.min(1, t * 2.4)), fade = 1 - Math.pow(t, 1.8);
+        ctx.save();
+        ctx.translate(px, 0);
+        ctx.globalAlpha *= fade;
+        ctx.strokeStyle = fire.bright; ctx.lineWidth = 4.2 * (1 - t * .7);
+        oval(ctx, 0, 2, r * (.28 + .85 * pop), r * (.21 + .62 * pop)); ctx.stroke();
+        const sz = r * (1.55 + .72 * burst);
+        drawVfx(ctx, "ignis", "meteor", -sz * .5, -sz * .56, sz, sz, .50);
+        sparkBurst(ctx, 10, r, t, fire.core, 32);
+        ctx.restore();
+      },
+      ignis_fire_blades_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t);
+        for (const pt of e.points ?? []) {
+          ctx.save();
+          ctx.translate(pt.x - e.x, pt.y - e.y);
+          ctx.globalAlpha *= 1 - t;
+          const sz = 42 + pop * 52;
+          drawVfx(ctx, "ignis", "fireball", -sz * .5, -sz * .5, sz, sz, .48);
+          ctx.fillStyle = fire.core; ctx.beginPath(); star(ctx, 0, 0, 9 * (1 - t)); ctx.fill();
+          ctx.restore();
+        }
+      },
+      ignis_phoenix_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t), fade = 1 - Math.pow(t, 1.7), r = e.radius;
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.globalAlpha *= fade;
+        const reach = r * (.26 + .76 * pop), sz = r * 1.52;
+        drawVfx(ctx, "ignis", "blade", reach - sz * .48, -sz * .5, sz, sz, .52);
+        sparkBurst(ctx, 6, r * .65, t, fire.core, 16);
+        ctx.restore();
+      },
+      ignis_fire_trail_icon(ctx, e, time, t) {
+        const r = e.radius;
+        const fade = t > .75 ? 1 - (t - .75) / .25 : 1;
+        const pulse = 1 + .06 * Math.sin(time * 12);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.scale(pulse, pulse * .78);
+        const sz = r * 2.15;
+        drawVfx(ctx, "ignis", "trail", -sz * .5, -sz * .5, sz, sz, .38);
+        ctx.restore();
+        // Rising embers strictly upright in world space
+        ctx.save();
+        ctx.fillStyle = fire.core;
+        for (let i = 0; i < 4; i++) {
+          const p = (time * 1.6 + i * .25) % 1;
+          ctx.globalAlpha = fade * Math.sin(p * Math.PI) * .9;
+          oval(ctx, Math.cos(i * 1.8) * r * .48, Math.sin(i * 1.8) * r * .3 - p * 28, 2.2, 2.2);
+          ctx.fill();
+        }
+        ctx.restore();
+      },
+      ignis_volcano_icon(ctx, e, time, t) {
+        const r = e.radius;
+        if (e.prepare) { circleWarning(ctx, r, fire.mid, time); return; }
+        const pop = easeOutBack(Math.min(1, t * 2.5)), fade = t > .76 ? 1 - (t - .76) / .24 : 1;
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        // Expanding seismic lava ring at base
+        const wave = easeOutCubic(t);
+        ctx.strokeStyle = fire.bright; ctx.lineWidth = 3.8 * (1 - t * .7);
+        oval(ctx, 0, 6, r * (.30 + .82 * wave), r * (.20 + .54 * wave)); ctx.stroke();
+        // Erupting volcano cone with pulsing heat breath
+        const breath = 1 + .07 * Math.sin(time * 18);
+        const gw = r * (1.68 + .18 * pop) * breath;
+        const gh = r * (1.98 * pop * (.74 + .26 * Math.sin(t * Math.PI)));
+        drawVfx(ctx, "ignis", "volcano", -gw * .5, 20 - gh, gw, gh, .46);
+        // 6 ballistic magma bombs arcing out of the crater and splashing down!
+        for (let i = 0; i < 6; i++) {
+          const lt = Math.max(0, Math.min(1, (t - i * .06) / .72));
+          if (lt <= 0 || lt >= 1) continue;
+          const a = i * circle / 6 + (e.pulse ?? 0) * .8;
+          const dist = r * (.22 + .78 * lt);
+          const bx = Math.cos(a) * dist;
+          const by = -gh * .65 * (1 - lt) + Math.sin(a) * dist * .65 - Math.sin(lt * Math.PI) * (58 + (i % 3) * 18);
+          ctx.fillStyle = i % 2 ? fire.core : fire.bright;
+          ctx.strokeStyle = fire.deep; ctx.lineWidth = 1.6;
+          oval(ctx, bx, by, 4.5 * (1 - lt * .35), 4.5 * (1 - lt * .35)); ctx.fill(); ctx.stroke();
+        }
+        sparkBurst(ctx, 10, r, t, fire.core, 48);
+        ctx.restore();
+      },
+      ignis_fire_breath_icon(ctx, e, time, t) {
+        const surge = easeOutCubic(t), fade = t > .76 ? 1 - (t - .76) / .24 : 1;
+        const reach = e.radius * (.45 + .62 * surge);
+        const h = reach * Math.max(.75, e.width * 1.65) * (1 + .08 * Math.sin(time * 22));
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.globalAlpha *= fade;
+        drawVfx(ctx, "ignis", "breath", -8, -h * .5, reach + 24, h, .50);
+        ctx.restore();
+      },
+
+      // ==================== 2. NEREA (WATER) ====================
+      sphere(ctx, e, _time, t) {
+        const r = e.radius, pop = easeOutCubic(t), burst = easeOutBack(Math.min(1, t * 2.2));
+        const fade = 1 - Math.pow(t, 1.9);
+        ctx.save();
+        ctx.globalAlpha *= fade * .85;
+        ctx.strokeStyle = water.aqua; ctx.lineWidth = 3.5 * (1 - t * .65);
+        oval(ctx, 0, 4, r * (.26 + .78 * pop), r * (.20 + .58 * pop)); ctx.stroke();
+        if (t > .1) {
+          const t2 = (t - .1) / .9;
+          ctx.globalAlpha *= 1 - t2; ctx.strokeStyle = water.foam; ctx.lineWidth = 2;
+          oval(ctx, 0, 4, r * (.18 + .64 * easeOutCubic(t2)), r * (.14 + .48 * easeOutCubic(t2))); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        const sz = r * (1.45 + .80 * burst);
+        drawVfx(ctx, "nerea", "splash", -sz * .5, -sz * .58, sz, sz, .44);
+        ctx.restore();
+        for (let i = 0; i < 8; i++) {
+          const a = i * circle / 8 + (i % 2 ? .25 : -.1);
+          const dist = r * (.30 + .82 * pop);
+          const arcY = -Math.sin(t * Math.PI) * (24 + (i % 3) * 12);
+          drop(ctx, Math.cos(a) * dist, Math.sin(a) * dist * .74 + arcY, .44 * (1 - t * .75), water.foam, a + Math.PI / 2);
+        }
+      },
+      whirlpool(ctx, e, time, t) {
+        const r = e.radius, enter = easeOutCubic(Math.min(1, t * 4.5));
+        const exit = t > .82 ? 1 - (t - .82) / .18 : 1;
+        const sc = enter * (.85 + .15 * exit);
+        ctx.save();
+        ctx.globalAlpha *= exit;
+        ctx.scale(sc, sc * .76);
+        // Pulsing outer AoE current ring
+        ctx.strokeStyle = "rgba(118, 240, 255, 0.55)"; ctx.lineWidth = 2.6;
+        ctx.setLineDash([14, 10]); ctx.lineDashOffset = time * 64;
+        oval(ctx, 0, 0, r * .98, r * .98); ctx.stroke(); ctx.setLineDash([]);
+        // Softly spinning painterly abyssal basin base
+        ctx.save();
+        ctx.rotate(-time * 2.4);
+        ctx.globalAlpha *= .78;
+        const sz = r * 2.15;
+        drawVfx(ctx, "nerea", "whirlpool", -sz * .5, -sz * .5, sz, sz, .34);
+        ctx.restore();
+        // 3 differential-speed animated foam spiral ribbons (outer slow, mid faster, inner rapid!)
+        const speeds = [3.6, 6.2, 9.8];
+        const radii = [r * .86, r * .58, r * .30];
+        for (let k = 0; k < 3; k++) {
+          const ang = -time * speeds[k] + k * 2.1;
+          ctx.strokeStyle = k === 2 ? "#ffffff" : k === 1 ? water.foam : water.aqua;
+          ctx.lineWidth = 4.2 - k * .8;
+          ctx.lineCap = "round";
+          ctx.globalAlpha = exit * (.68 + k * .12);
+          for (let j = 0; j < 2; j++) {
+            const a0 = ang + j * Math.PI;
+            ctx.beginPath();
+            ctx.arc(0, 0, radii[k], a0, a0 + 1.65 - k * .18);
+            ctx.stroke();
+          }
+        }
+        // 10 water droplets actively spiraling INWARD into the vortex eye
+        for (let i = 0; i < 10; i++) {
+          const phase = (time * 1.45 + i * .10) % 1;
+          const dist = r * (.96 - phase * .84);
+          const ang = i * circle / 10 - time * 5.2 - phase * 4.2;
+          ctx.fillStyle = i % 2 ? water.foam : water.aqua;
+          ctx.globalAlpha = Math.sin(phase * Math.PI) * .95 * exit;
+          oval(ctx, Math.cos(ang) * dist, Math.sin(ang) * dist, 3.6 * (1 - phase * .45), 3.6 * (1 - phase * .45)); ctx.fill();
+        }
+        ctx.restore();
+      },
+      nerea_tidal_wave_icon(ctx, e, time, t) {
+        // 100% 360-degree top-down symmetric surging tidal wave front (never flips upside-down!)
+        const surge = easeOutCubic(t);
+        const x = e.radius * (.14 + .86 * surge), w = e.width * (.86 + .22 * Math.sin(t * Math.PI));
+        const fade = t > .78 ? 1 - (t - .78) / .22 : 1;
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.globalAlpha *= fade;
+
+        // 1. Symmetric rushing ocean wake trailing behind the wave arc
+        const wake = ctx.createLinearGradient(Math.max(0, x - 95), 0, x + 24, 0);
+        wake.addColorStop(0, "rgba(13, 79, 130, 0)");
+        wake.addColorStop(.45, "rgba(24, 120, 184, 0.42)");
+        wake.addColorStop(.82, "rgba(50, 182, 234, 0.72)");
+        wake.addColorStop(1, "rgba(240, 254, 255, 0.88)");
+        ctx.fillStyle = wake;
+        ctx.beginPath();
+        ctx.moveTo(0, -w * .30);
+        ctx.quadraticCurveTo(x * .5, -w * .68, x - 16, -w * 1.04);
+        ctx.quadraticCurveTo(x + 30, 0, x - 16, w * 1.04);
+        ctx.quadraticCurveTo(x * .5, w * .68, 0, w * .30);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Sculpted symmetric top-down turquoise wave crest wall with deep sapphire rim
+        const crestG = ctx.createLinearGradient(x - 32, 0, x + 30, 0);
+        crestG.addColorStop(0, water.abyss);
+        crestG.addColorStop(.42, water.blue);
+        crestG.addColorStop(.82, water.aqua);
+        crestG.addColorStop(1, water.foam);
+        ctx.fillStyle = crestG;
+        ctx.strokeStyle = water.ink;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(x - 24, -w * 1.05);
+        ctx.quadraticCurveTo(x + 36, 0, x - 24, w * 1.05);
+        ctx.quadraticCurveTo(x - 2, 0, x - 24, -w * 1.05);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 3. Rushing longitudinal foam current lines inside the wake
+        ctx.strokeStyle = "rgba(240, 254, 255, 0.58)";
+        ctx.lineWidth = 2.2;
+        for (let i = -2; i <= 2; i++) {
+          const wy = i * w * .34;
+          const tipX = x + (1 - Math.abs(i) * .25) * 14;
+          ctx.beginPath();
+          ctx.moveTo(Math.max(4, tipX - 58), wy * .82);
+          ctx.lineTo(tipX - 6, wy);
+          ctx.stroke();
+        }
+
+        // 4. High-bit painterly splash foam bursts distributed symmetrically along the leading arc!
+        for (let i = -2; i <= 2; i++) {
+          const frac = i / 2;
+          const cy = frac * w * .82;
+          const cx = x + (1 - frac * frac) * 20 - 4;
+          const sz = (w * .92 - Math.abs(frac) * w * .24) * (.92 + .12 * Math.sin(time * 16 + i * 1.5));
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-e.facing); // Keep each high-bit splash puff upright regardless of travel angle!
+          drawVfx(ctx, "nerea", "splash", -sz * .5, -sz * .52, sz, sz, .44);
+          ctx.restore();
+        }
+
+        // 5. Forward-shooting symmetric spray droplets ahead of the crest
+        for (let i = -2; i <= 2; i++) {
+          const frac = i / 2.2;
+          drop(ctx, x + (1 - frac * frac) * 30 + 10 + t * 18, frac * w * .80, .42 * (1 - t * .55), water.foam, Math.PI / 2 + frac * .32);
+        }
+        ctx.restore();
+      },
+      nerea_orbital_drops_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t);
+        for (const pt of e.points ?? []) {
+          ctx.save();
+          ctx.translate(pt.x - e.x, pt.y - e.y);
+          ctx.globalAlpha *= 1 - t;
+          const sz = 44 + pop * 52;
+          drawVfx(ctx, "nerea", "splash", -sz * .5, -sz * .56, sz, sz, .45);
+          ctx.fillStyle = "#ffffff"; ctx.beginPath(); star(ctx, 0, 0, 9 * (1 - t)); ctx.fill();
+          ctx.restore();
+        }
+      },
+      nerea_water_elemental_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t), fade = 1 - Math.pow(t, 1.7), r = e.radius;
+        const flipY = Math.cos(e.facing) < 0 ? -1 : 1;
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.scale(1, flipY);
+        ctx.globalAlpha *= fade;
+        const reach = r * (.24 + .76 * pop);
+        // Symmetric sweeping hydro-claw crescent + aligned high-bit blade highlight
+        const grad = ctx.createLinearGradient(reach - 32, 0, reach + 24, 0);
+        grad.addColorStop(0, "rgba(24, 120, 184, 0)");
+        grad.addColorStop(.55, water.aqua);
+        grad.addColorStop(1, water.foam);
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = water.ink;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(reach - 18, -r * .58);
+        ctx.quadraticCurveTo(reach + 30, 0, reach - 18, r * .58);
+        ctx.quadraticCurveTo(reach + 2, 0, reach - 18, -r * .58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        const sz = r * 1.25;
+        ctx.save();
+        ctx.translate(reach, 0);
+        ctx.rotate(-.62);
+        drawVfx(ctx, "nerea", "blade", -sz * .5, -sz * .5, sz, sz, .45);
+        ctx.restore();
+        for (let i = -2; i <= 2; i++) {
+          drop(ctx, reach + 10 - Math.abs(i) * 8 + pop * 12, i * r * .24, .38 * (1 - t * .6), water.foam, Math.PI / 2 + i * .22);
+        }
+        ctx.restore();
+      },
+      nerea_geyser_icon(ctx, e, time, t) {
+        const r = e.radius;
+        if (e.prepare) {
+          circleWarning(ctx, r, water.aqua, time);
+          ctx.save();
+          for (let i = 0; i < 7; i++) {
+            const bx = Math.cos(i * 2.1) * r * .45, by = Math.sin(i * 2.1) * r * .32;
+            const rise = (time * 38 + i * 9) % 18;
+            ctx.fillStyle = i % 2 ? water.foam : water.aqua;
+            oval(ctx, bx, by - rise, 3.8 * (1 - rise / 24), 3.8 * (1 - rise / 24)); ctx.fill();
+          }
+          ctx.restore();
+          return;
+        }
+        const pop = easeOutBack(Math.min(1, t * 2.4)), fade = t > .74 ? 1 - (t - .74) / .26 : 1;
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        const shockR = r * (.35 + .78 * easeOutCubic(t));
+        ctx.strokeStyle = water.aqua; ctx.lineWidth = 3.5 * (1 - t * .7);
+        oval(ctx, 0, 6, shockR, shockR * .60); ctx.stroke();
+        const gw = r * (1.75 + .22 * pop), gh = r * (2.15 * pop * (.72 + .28 * Math.sin(t * Math.PI)));
+        drawVfx(ctx, "nerea", "geyser", -gw * .5, 16 - gh, gw, gh, .42);
+        for (let i = 0; i < 8; i++) {
+          const dir = (i - 3.5) / 3.5;
+          const spread = dir * r * (.35 + .72 * easeOutCubic(t));
+          const fallY = -gh * .82 * (1 - t * .55) + t * t * (r * .88) - (1 - Math.abs(dir)) * 16;
+          drop(ctx, spread, fallY, .44 * (1 - t * .6), i % 2 ? water.foam : water.aqua, dir * .85 + Math.PI);
+        }
+        ctx.restore();
+      },
+      nerea_water_whip_icon(ctx, e, _time, t) {
+        const snap = easeOutQuart(Math.min(1, t * 1.55)), fade = t > .65 ? 1 - (t - .65) / .35 : 1;
+        const length = e.radius * (.42 + .64 * snap);
+        const flipY = Math.cos(e.facing) < 0 ? -1 : 1;
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.scale(1, flipY);
+        ctx.globalAlpha *= fade;
+        const whipH = Math.max(76, e.width * 3.2) * (1 + .12 * Math.sin(t * 14));
+        drawVfx(ctx, "nerea", "whip", -12, -whipH * .5, length + 28, whipH, .48);
+        if (t > .12) {
+          const ct = (t - .12) / .88;
+          ctx.save();
+          ctx.translate(length, 0);
+          ctx.strokeStyle = water.foam; ctx.lineWidth = 2.6 * (1 - ct);
+          oval(ctx, 0, 0, 8 + easeOutCubic(ct) * 28, 6 + easeOutCubic(ct) * 22); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      nerea_healing_rain_icon(ctx, e, time, t) {
+        const r = e.radius, fade = t > .8 ? 1 - (t - .8) / .2 : 1;
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        const groundG = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+        groundG.addColorStop(0, "rgba(125, 247, 196, 0.34)");
+        groundG.addColorStop(.65, "rgba(50, 182, 234, 0.18)");
+        groundG.addColorStop(1, "rgba(50, 182, 234, 0)");
+        ctx.fillStyle = groundG; oval(ctx, 0, 0, r, r * .74); ctx.fill();
+        ctx.strokeStyle = "rgba(125, 247, 196, 0.56)"; ctx.lineWidth = 2.2;
+        oval(ctx, 0, 0, r * .94, r * .70); ctx.stroke();
+        for (let i = 0; i < 22; i++) {
+          const seed = i * 2.399 + (e.pulse ?? 0) * 1.7;
+          const dist = r * Math.sqrt((i + .5) / 22) * .88;
+          const gx = Math.cos(seed) * dist, gy = Math.sin(seed) * dist * .70;
+          const phase = (time * 3.2 + i * .19) % 1;
+          if (phase < .72) {
+            const rp = phase / .72;
+            const sy = gy - r * .58 * (1 - rp), sx = gx + 14 * (1 - rp);
+            ctx.strokeStyle = i % 3 === 0 ? water.mint : water.aqua;
+            ctx.lineWidth = i % 3 === 0 ? 2.2 : 1.7;
+            ctx.globalAlpha = fade * (.38 + .62 * rp);
+            ctx.beginPath(); ctx.moveTo(sx + 4, sy - 16); ctx.lineTo(sx, sy); ctx.stroke();
+          } else {
+            const sp = (phase - .72) / .28;
+            ctx.strokeStyle = i % 3 === 0 ? water.mint : water.foam;
+            ctx.lineWidth = 1.8 * (1 - sp);
+            ctx.globalAlpha = fade * (1 - sp) * .9;
+            oval(ctx, gx, gy, 3 + sp * 12, 1.5 + sp * 6); ctx.stroke();
+          }
+        }
+        ctx.fillStyle = water.mint;
+        for (let i = 0; i < 6; i++) {
+          const p = (time * 1.15 + i * .17) % 1, a = i * circle / 6 + time * .4;
+          ctx.globalAlpha = fade * Math.sin(p * Math.PI) * .92;
+          healPlus(ctx, Math.cos(a) * r * .46, Math.sin(a) * r * .32 - p * 38, 4.8);
+        }
+        const cloudY = -r * .58 + Math.sin(time * 3.5) * 3.5, cSize = r * 1.28;
+        ctx.globalAlpha = fade * .96;
+        drawVfx(ctx, "nerea", "cloud", -cSize * .5, cloudY - cSize * .46, cSize, cSize, .32);
+        ctx.restore();
+      },
+
+      // ==================== 3. TERRA (EARTH) ====================
+      boulder(ctx, e, _time, t) {
+        const r = e.radius, pop = easeOutCubic(t), fade = 1 - Math.pow(t, 2);
+        const dropY = -44 * Math.pow(1 - Math.min(1, t * 3.2), 2);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        // Expanding golden dust shockwave
+        ctx.strokeStyle = earth.rune; ctx.lineWidth = 4 * (1 - t * .7);
+        oval(ctx, 0, 6, r * (.30 + .82 * pop), r * (.20 + .56 * pop)); ctx.stroke();
+        const sz = r * (1.75 + .35 * easeOutBack(Math.min(1, t * 2.5)));
+        drawVfx(ctx, "terra", "boulder", -sz * .5, -sz * .54 + dropY, sz, sz, .38);
+        sparkBurst(ctx, 8, r, t, earth.rune, 26);
+        ctx.restore();
+      },
+      quake(ctx, e, _time, t) {
+        const r = e.radius, pop = easeOutCubic(Math.min(1, t * 2.2)), fade = 1 - Math.pow(t, 2);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        // 3 staggered expanding seismic shockwave rings
+        for (let w = 0; w < 3; w++) {
+          const wt = Math.max(0, Math.min(1, (t - w * .12) / .72));
+          if (wt <= 0) continue;
+          ctx.save();
+          ctx.globalAlpha = fade * (1 - wt) * .88;
+          ctx.strokeStyle = w === 0 ? "#fff0a8" : earth.rune;
+          ctx.lineWidth = (4 - w * .8) * (1 - wt * .6);
+          oval(ctx, 0, 0, r * (.18 + .92 * easeOutCubic(wt)), r * (.13 + .68 * easeOutCubic(wt)));
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.scale(1, .76);
+        const sz = r * (1.82 + .36 * pop);
+        drawVfx(ctx, "terra", "quake", -sz * .5, -sz * .5, sz, sz, .42);
+        ctx.restore();
+        // 8 bouncing rock shards hopping upward from the trembling ground
+        for (let i = 0; i < 8; i++) {
+          const lt = Math.max(0, Math.min(1, (t - (i % 3) * .08) / .75));
+          if (lt <= 0 || lt >= 1) continue;
+          const a = i * circle / 8 + .3;
+          const d = r * (.26 + .62 * (i % 2 ? .8 : 1.05));
+          const hop = -Math.sin(lt * Math.PI) * (24 + (i % 3) * 14);
+          const sSz = 18 + (i % 3) * 5;
+          ctx.save();
+          ctx.translate(Math.cos(a) * d, Math.sin(a) * d * .70 + hop);
+          ctx.rotate(lt * 5 * (i % 2 ? 1 : -1));
+          drawVfx(ctx, "terra", "stone", -sSz * .5, -sSz * .5, sSz, sSz, .25);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      terra_stone_spikes_icon(ctx, e, time, t) {
+        const r = e.radius, c = Math.cos(e.facing), s = Math.sin(e.facing);
+        if (e.prepare) {
+          ctx.save();
+          ctx.rotate(e.facing);
+          ctx.fillStyle = "rgba(255, 213, 102, 0.16)";
+          ctx.strokeStyle = earth.rune; ctx.lineWidth = 2.2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -time * 36;
+          ctx.beginPath(); ctx.roundRect(0, -e.width * .6, r, e.width * 1.2, 10); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          return;
+        }
+        const fade = t > .75 ? 1 - (t - .75) / .25 : 1;
+        // Staggered upright crystal-stone spike clusters erupting along the line (strictly upright in world space!)
+        for (let i = 0; i < 4; i++) {
+          const delay = i * .09;
+          const lt = Math.max(0, Math.min(1, (t - delay) / .55));
+          if (lt <= 0) continue;
+          const pop = easeOutBack(lt);
+          const dist = r * (.20 + i * .24);
+          const px = c * dist, py = s * dist;
+          const sz = Math.max(66, e.width * 1.85) * (.85 + i * .08);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.globalAlpha *= fade;
+          ctx.strokeStyle = earth.rune; ctx.lineWidth = 2.2 * (1 - lt * .6);
+          oval(ctx, 0, 4, sz * .32 * pop, sz * .16 * pop); ctx.stroke();
+          drawVfx(ctx, "terra", "spikes", -sz * .5, 10 - sz * .92 * pop, sz, sz * pop, .36);
+          ctx.restore();
+        }
+      },
+      terra_orbital_stones_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t);
+        for (const pt of e.points ?? []) {
+          ctx.save();
+          ctx.translate(pt.x - e.x, pt.y - e.y);
+          ctx.globalAlpha *= 1 - t;
+          const sz = 44 + pop * 50;
+          drawVfx(ctx, "terra", "shockwave", -sz * .5, -sz * .5, sz, sz, .42);
+          ctx.fillStyle = earth.rune; ctx.beginPath(); star(ctx, 0, 0, 8 * (1 - t)); ctx.fill();
+          ctx.restore();
+        }
+      },
+      terra_lesser_golem_icon(ctx, e, _time, t) {
+        const r = e.radius, pop = easeOutCubic(t), fade = 1 - Math.pow(t, 1.8);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        const sz = r * (1.75 + .55 * pop);
+        drawVfx(ctx, "terra", "shockwave", -sz * .5, -sz * .42, sz, sz * .80, .42);
+        sparkBurst(ctx, 8, r * .85, t, earth.rune, 20);
+        ctx.restore();
+      },
+      terra_stone_hail_icon(ctx, e, time, t) {
+        const r = e.radius;
+        if (e.prepare) { circleWarning(ctx, r, earth.rune, time); return; }
+        // 6 individual runic stone meteors plunging sequentially with staggered delays & individual impacts!
+        const stones = 6;
+        const seedOffset = (e.pulse ?? 0) * 1.9;
+        for (let i = 0; i < stones; i++) {
+          const start = i * .10;
+          const span = .52;
+          const lt = (t - start) / span;
+          if (lt <= 0 || lt >= 1) continue;
+
+          // Deterministic spread across the AoE ellipse
+          const ang = i * 2.399 + seedOffset;
+          const dist = r * (.18 + .66 * Math.sqrt((i + .5) / stones));
+          const tx = Math.cos(ang) * dist;
+          const ty = Math.sin(ang) * dist * .70;
+          const sz = 44 + (i % 3) * 10;
+
+          if (lt < .46) {
+            // Plunging phase: falling individually from sky with golden dust meteor tail
+            const fall = easeOutCubic(lt / .46);
+            const sx = tx - 44 * (1 - fall);
+            const sy = ty - 125 * (1 - fall);
+            ctx.save();
+            // Ground shadow growing as stone nears impact
+            ctx.fillStyle = "rgba(18, 12, 8, " + (.12 + .34 * fall).toFixed(2) + ")";
+            oval(ctx, tx, ty + 4, (6 + 12 * fall), (3 + 6 * fall));
+            ctx.fill();
+            // Glowing golden meteor trail
+            const tg = ctx.createLinearGradient(sx - 24, sy - 64, sx, sy);
+            tg.addColorStop(0, "rgba(255, 213, 102, 0)");
+            tg.addColorStop(1, "rgba(255, 213, 102, 0.72)");
+            ctx.strokeStyle = tg;
+            ctx.lineWidth = 7;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(sx - 20, sy - 56);
+            ctx.lineTo(sx, sy);
+            ctx.stroke();
+            // Tumbling individual runic stone sprite
+            ctx.translate(sx, sy);
+            ctx.rotate(lt * 7 + i * 1.3);
+            drawVfx(ctx, "terra", i % 2 ? "stone" : "boulder", -sz * .5, -sz * .5, sz, sz, .36);
+            ctx.restore();
+          } else {
+            // Individual impact burst phase right at (tx, ty)!
+            const it = (lt - .46) / .54;
+            const ipop = easeOutCubic(it);
+            const ifade = 1 - Math.pow(it, 1.7);
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.globalAlpha *= ifade;
+            ctx.strokeStyle = earth.rune;
+            ctx.lineWidth = 3 * (1 - it * .7);
+            oval(ctx, 0, 4, 10 + ipop * 30, 6 + ipop * 18);
+            ctx.stroke();
+            const bSz = sz * (1.05 + .45 * ipop);
+            drawVfx(ctx, "terra", "shockwave", -bSz * .5, -bSz * .34, bSz, bSz * .72, .42);
+            if (it < .48) {
+              const sFade = 1 - it / .48;
+              ctx.globalAlpha = ifade * sFade;
+              drawVfx(ctx, "terra", i % 2 ? "stone" : "boulder", -sz * .48, -sz * .52, sz * .96, sz * .96, .32);
+            }
+            // Small flying golden sparks per stone impact
+            ctx.fillStyle = earth.rune;
+            for (let k = 0; k < 4; k++) {
+              const ka = k * circle / 4 + i;
+              const kd = 8 + ipop * 24;
+              ctx.globalAlpha = ifade * .9;
+              oval(ctx, Math.cos(ka) * kd, Math.sin(ka) * kd * .7 - Math.sin(it * Math.PI) * 18, 2.4 * (1 - it * .5), 2.4 * (1 - it * .5));
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+      },
+      terra_shockwave_icon(ctx, e, _time, t) {
+        const r = e.radius, pop = easeOutCubic(t), fade = 1 - Math.pow(t, 1.7);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.scale(1, .76);
+        const sz = r * (.85 + 1.45 * pop);
+        drawVfx(ctx, "terra", "shockwave", -sz * .5, -sz * .5, sz, sz, .46);
+        ctx.restore();
+        sparkBurst(ctx, 10, r * pop, t, earth.rune, 18);
+      },
+      terra_stone_hammer_icon(ctx, e, time, t) {
+        const r = e.radius;
+        if (e.prepare) { circleWarning(ctx, r, earth.rune, time); return; }
+        const fade = t > .76 ? 1 - (t - .76) / .24 : 1;
+        // True 3-beat hammer slam: windup raise (0..0.18) -> brutal slam (0.18..0.32) -> impact shockwave & rebound!
+        const impactAt = .26;
+        let swingAngle = 0, dropY = 0;
+        if (t < impactAt) {
+          const st = t / impactAt;
+          swingAngle = -.95 * (1 - easeOutQuart(st));
+          dropY = -64 * (1 - easeOutQuart(st));
+        } else {
+          const rt = (t - impactAt) / (1 - impactAt);
+          swingAngle = .12 * Math.sin(rt * Math.PI) * (1 - rt);
+          dropY = 0;
+        }
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        // Expanding golden tectonic shockwave triggered strictly ON IMPACT!
+        if (t >= impactAt * .8) {
+          const it = Math.min(1, (t - impactAt * .8) / (1 - impactAt * .8));
+          const ipop = easeOutCubic(it);
+          const waveSz = r * (.85 + 1.45 * ipop);
+          ctx.save();
+          ctx.globalAlpha = fade * (1 - it * .75);
+          drawVfx(ctx, "terra", "shockwave", -waveSz * .5, -waveSz * .36, waveSz, waveSz * .74, .48);
+          ctx.restore();
+          sparkBurst(ctx, 10, r, it, earth.rune, 36);
+        }
+        // Colossal Runic Warhammer swinging down around its impact pivot
+        ctx.save();
+        ctx.translate(0, 12 + dropY);
+        ctx.rotate(swingAngle);
+        const hSz = r * 2.18;
+        drawVfx(ctx, "terra", "hammer", -hSz * .5, -hSz * .92, hSz, hSz, .44);
+        ctx.restore();
+        ctx.restore();
+      },
+
+      // ==================== 4. ZEPHYR (AIR) — MULTI-LAYERED LIVING WIND ANIMATIONS ====================
+      blade(ctx, e, _time, t) {
+        const pop = easeOutCubic(t), fade = 1 - Math.pow(t, 1.8), r = e.radius;
+        const flipY = Math.cos(e.facing) < 0 ? -1 : 1;
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.scale(1, flipY);
+        ctx.globalAlpha *= fade;
+        const reach = r * (.20 + .82 * pop), sz = r * (1.50 + .55 * pop);
+        drawVfx(ctx, "zephyr", "slash", reach - sz * .52, -sz * .5, sz, sz, .48);
+        sparkBurst(ctx, 6, r * .7, t, air.white, 16);
+        ctx.restore();
+      },
+      tornado(ctx, e, time, t) {
+        const r = e.radius, enter = easeOutCubic(Math.min(1, t * 4)), exit = t > .82 ? 1 - (t - .82) / .18 : 1;
+        const alpha = enter * exit;
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+
+        // 1. Differential-speed swirling base vortex rings on the ground
+        ctx.save();
+        ctx.scale(1, .64);
+        ctx.strokeStyle = air.teal; ctx.lineWidth = 3;
+        for (let k = 0; k < 2; k++) {
+          const a = -time * (5.5 + k * 3.5) + k * 1.8;
+          ctx.beginPath(); ctx.arc(0, 0, r * (.82 - k * .26), a, a + 2.4); ctx.stroke();
+        }
+        ctx.restore();
+
+        // 2. Softly breathing painterly tornado inner core (alive, NOT a stiff rotating sticker)
+        const swayTop = Math.sin(time * 7.2) * 8;
+        const tw = r * (1.42 + .14 * Math.sin(time * 13)), th = r * (2.05 * enter);
+        ctx.save();
+        ctx.globalAlpha = alpha * .74;
+        drawVfx(ctx, "zephyr", "tornado", swayTop * .5 - tw * .5, 22 - th, tw, th, .38);
+        ctx.restore();
+
+        // 3. 6 stacked writhing wind-funnel ellipses oscillating with a traveling upward sine wave!
+        for (let i = 0; i < 6; i++) {
+          const frac = i / 5;
+          const ry = -th * (.10 + frac * .76);
+          const wx = Math.sin(time * 9.5 - i * .95) * (5 + frac * 11);
+          const radX = r * (.24 + frac * .62) * (1 + .10 * Math.sin(time * 14 + i));
+          const radY = radX * .32;
+          const arcStart = -time * (9 + i * 1.4) + i * 1.3;
+          ctx.strokeStyle = i % 2 ? air.white : air.mint;
+          ctx.lineWidth = 3.2 - frac * .8;
+          ctx.lineCap = "round";
+          ctx.globalAlpha = alpha * (.85 - frac * .18);
+          ctx.beginPath();
+          ctx.ellipse(wx, ry, radX, radY, 0, arcStart, arcStart + 2.5);
+          ctx.stroke();
+        }
+
+        // 4. 8 luminous wind blades & debris spiraling UPWARD around the cyclone!
+        for (let i = 0; i < 8; i++) {
+          const p = (time * 1.35 + i * .125) % 1;
+          const ang = -time * 8.5 + i * circle / 8 + p * 4.5;
+          const rad = r * (.26 + p * .72);
+          const py = -p * th * .88;
+          const px = Math.cos(ang) * rad + Math.sin(time * 8 - p * 4) * 6;
+          ctx.globalAlpha = alpha * Math.sin(p * Math.PI) * .95;
+          ctx.fillStyle = i % 2 ? air.white : air.mint;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(ang);
+          oval(ctx, 0, 0, 5.5, 2.2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      zephyr_wind_gust_icon(ctx, e, time, t) {
+        const surge = easeOutCubic(t), fade = t > .74 ? 1 - (t - .74) / .26 : 1;
+        const reach = e.radius * (.40 + .65 * surge);
+        const halfAng = Math.max(.34, e.width * .68);
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.globalAlpha *= fade;
+        // Softly pulsing high-bit gust body
+        const h = reach * Math.max(.75, e.width * 1.55) * (1 + .08 * Math.sin(time * 20));
+        ctx.save();
+        ctx.globalAlpha *= .78;
+        drawVfx(ctx, "zephyr", "gust", -8, -h * .5, reach + 20, h, .42);
+        ctx.restore();
+        // 3 sequential surging wind wave arcs blasting outward through the cone!
+        for (let w = 0; w < 3; w++) {
+          const wt = Math.max(0, Math.min(1, (t - w * .11) / .65));
+          if (wt <= 0 || wt >= 1) continue;
+          const dist = e.radius * (.18 + .88 * easeOutCubic(wt));
+          ctx.strokeStyle = w === 0 ? air.white : air.mint;
+          ctx.lineWidth = (4.2 - w * .8) * (1 - wt * .6);
+          ctx.lineCap = "round";
+          ctx.globalAlpha = fade * (1 - wt) * .92;
+          ctx.beginPath();
+          ctx.arc(0, 0, dist, -halfAng, halfAng);
+          ctx.stroke();
+        }
+        // Fast rushing wind streaks inside the cone
+        ctx.strokeStyle = air.white; ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const lt = (t * 1.6 + i * .17) % 1;
+          const a = ((i - 2.5) / 2.5) * halfAng * .9;
+          const d0 = e.radius * (.12 + lt * .72);
+          ctx.globalAlpha = fade * Math.sin(lt * Math.PI) * .85;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * d0, Math.sin(a) * d0);
+          ctx.lineTo(Math.cos(a) * (d0 + 26), Math.sin(a) * (d0 + 26));
+          ctx.stroke();
+        }
+        ctx.restore();
+      },
+      zephyr_orbital_feathers_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t);
+        for (const pt of e.points ?? []) {
+          ctx.save();
+          ctx.translate(pt.x - e.x, pt.y - e.y);
+          ctx.globalAlpha *= 1 - t;
+          const sz = 44 + pop * 48;
+          drawVfx(ctx, "zephyr", "slash", -sz * .5, -sz * .5, sz, sz, .46);
+          ctx.fillStyle = air.white; ctx.beginPath(); star(ctx, 0, 0, 8 * (1 - t)); ctx.fill();
+          ctx.restore();
+        }
+      },
+      zephyr_air_spirit_icon(ctx, e, _time, t) {
+        const pop = easeOutCubic(t), fade = 1 - Math.pow(t, 1.7), r = e.radius;
+        const flipY = Math.cos(e.facing) < 0 ? -1 : 1;
+        ctx.save();
+        ctx.rotate(e.facing);
+        ctx.scale(1, flipY);
+        ctx.globalAlpha *= fade;
+        const reach = r * (.24 + .76 * pop), sz = r * 1.52;
+        drawVfx(ctx, "zephyr", "slash", reach - sz * .5, -sz * .5, sz, sz, .48);
+        ctx.restore();
+      },
+      zephyr_vortex_trail_icon(ctx, e, time, t) {
+        const r = e.radius, fade = t > .76 ? 1 - (t - .76) / .24 : 1;
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.scale(1, .76);
+        // Subtle misty vortex base
+        ctx.save();
+        ctx.rotate(-time * 2.6);
+        ctx.globalAlpha *= .62;
+        const sz = r * 1.95;
+        drawVfx(ctx, "zephyr", "vortex", -sz * .5, -sz * .5, sz, sz, .32);
+        ctx.restore();
+        // 3 independent differential-speed animated wind ribbons spiraling inward!
+        const speeds = [4.2, 7.4, 11.2];
+        const radii = [r * .88, r * .58, r * .28];
+        for (let k = 0; k < 3; k++) {
+          const a = -time * speeds[k] + k * 2.2;
+          ctx.strokeStyle = k === 2 ? air.white : k === 1 ? air.mint : air.teal;
+          ctx.lineWidth = 3.4 - k * .6;
+          ctx.lineCap = "round";
+          ctx.globalAlpha = fade * (.72 + k * .1);
+          ctx.beginPath(); ctx.arc(0, 0, radii[k], a, a + 2.3); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, radii[k], a + Math.PI, a + Math.PI + 1.5); ctx.stroke();
+        }
+        // 6 orbiting rising wind motes
+        for (let i = 0; i < 6; i++) {
+          const p = (time * 1.5 + i * .166) % 1;
+          const a = -time * 6.5 + i * circle / 6 - p * 3.2;
+          const d = r * (.92 - p * .68);
+          ctx.fillStyle = air.white;
+          ctx.globalAlpha = fade * Math.sin(p * Math.PI) * .9;
+          oval(ctx, Math.cos(a) * d, Math.sin(a) * d - p * 18, 3, 2); ctx.fill();
+        }
+        ctx.restore();
+      },
+      zephyr_air_volley_icon(ctx, e, _time, t) {
+        // 3 individual wind blades launching sequentially with staggered delays & speed trails!
+        const angles = [-.28, 0, .28];
+        for (let i = 0; i < 3; i++) {
+          const lt = (t - i * .07) / .76;
+          if (lt <= 0 || lt >= 1) continue;
+          const surge = easeOutQuart(lt);
+          const fade = lt > .72 ? 1 - (lt - .72) / .28 : 1;
+          const dist = e.radius * (.16 + .88 * surge);
+          const a = e.facing + angles[i];
+          ctx.save();
+          ctx.rotate(a);
+          ctx.globalAlpha *= fade;
+          // Luminous speed streak behind each blade
+          const tg = ctx.createLinearGradient(Math.max(0, dist - 56), 0, dist, 0);
+          tg.addColorStop(0, "rgba(182, 255, 230, 0)");
+          tg.addColorStop(1, "rgba(242, 255, 251, 0.85)");
+          ctx.strokeStyle = tg; ctx.lineWidth = 4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(Math.max(0, dist - 56), 0); ctx.lineTo(dist, 0); ctx.stroke();
+          // Individual high-bit crescent slash blade
+          const sz = 52 + (i === 1 ? 10 : 0);
+          drawVfx(ctx, "zephyr", "slash", dist - sz * .5, -sz * .5, sz, sz, .48);
+          ctx.restore();
+        }
+      },
+      zephyr_cutting_storm_icon(ctx, e, time, t) {
+        const r = e.radius, enter = easeOutCubic(Math.min(1, t * 3.5)), fade = t > .78 ? 1 - (t - .78) / .22 : 1;
+        const alpha = enter * fade;
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        ctx.scale(enter, enter * .78);
+
+        // 1. Soft misty hurricane base + expanding cutting wind pulse rings
+        ctx.save();
+        ctx.rotate(-time * 2.8);
+        ctx.globalAlpha = alpha * .46;
+        const baseSz = r * 2.05;
+        drawVfx(ctx, "zephyr", "vortex", -baseSz * .5, -baseSz * .5, baseSz, baseSz, .28);
+        ctx.restore();
+
+        for (let w = 0; w < 2; w++) {
+          const wt = (time * 1.9 + w * .5) % 1;
+          ctx.strokeStyle = w === 0 ? air.white : air.mint;
+          ctx.lineWidth = 2.6 * (1 - wt);
+          ctx.globalAlpha = alpha * (1 - wt) * .72;
+          oval(ctx, 0, 0, r * (.25 + .78 * wt), r * (.25 + .78 * wt)); ctx.stroke();
+        }
+
+        // 2. 6 individual razor wind-scythes chasing around the perimeter with luminous cutting trails!
+        const blades = 6;
+        const bSz = Math.max(46, r * .54);
+        for (let i = 0; i < blades; i++) {
+          const a = i * circle / blades - time * 7.2;
+          const rad = r * (.84 + .10 * Math.sin(time * 12 + i * 2));
+          // Curved cutting ribbon wake trailing behind each scythe
+          ctx.strokeStyle = i % 2 ? air.white : air.mint;
+          ctx.lineWidth = 3.4; ctx.lineCap = "round";
+          ctx.globalAlpha = alpha * .82;
+          ctx.beginPath(); ctx.arc(0, 0, rad, a + .12, a + .88); ctx.stroke();
+          // Individual high-bit wind slash sprite orbiting tangent
+          ctx.save();
+          ctx.translate(Math.cos(a) * rad, Math.sin(a) * rad);
+          ctx.rotate(a - Math.PI / 2);
+          ctx.globalAlpha = alpha;
+          drawVfx(ctx, "zephyr", "slash", -bSz * .5, -bSz * .5, bSz, bSz, .48);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+    },
+  });
+})();

@@ -1,0 +1,156 @@
+{
+  "image": "ui_autoattacks_v01.png",
+  "width": 768,
+  "height": 512,
+  "cell": 128,
+  "pivot": {
+    "x": 64,
+    "y": 64
+  },
+  "frames": {
+    "ignis_meteor_shower_icon": {
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "ignis_fire_blades_icon": {
+      "x": 128,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "ignis_phoenix_icon": {
+      "x": 256,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "ignis_fire_trail_icon": {
+      "x": 384,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "ignis_volcano_icon": {
+      "x": 512,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "ignis_fire_breath_icon": {
+      "x": 640,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "nerea_tidal_wave_icon": {
+      "x": 0,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "nerea_orbital_drops_icon": {
+      "x": 128,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "nerea_water_elemental_icon": {
+      "x": 256,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "nerea_geyser_icon": {
+      "x": 384,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "nerea_water_whip_icon": {
+      "x": 512,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "nerea_healing_rain_icon": {
+      "x": 640,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "terra_stone_spikes_icon": {
+      "x": 0,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "terra_orbital_stones_icon": {
+      "x": 128,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "terra_lesser_golem_icon": {
+      "x": 256,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "terra_stone_hail_icon": {
+      "x": 384,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "terra_shockwave_icon": {
+      "x": 512,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "terra_stone_hammer_icon": {
+      "x": 640,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "zephyr_wind_gust_icon": {
+      "x": 0,
+      "y": 384,
+      "width": 128,
+      "height": 128
+    },
+    "zephyr_orbital_feathers_icon": {
+      "x": 128,
+      "y": 384,
+      "width": 128,
+      "height": 128
+    },
+    "zephyr_air_spirit_icon": {
+      "x": 256,
+      "y": 384,
+      "width": 128,
+      "height": 128
+    },
+    "zephyr_vortex_trail_icon": {
+      "x": 384,
+      "y": 384,
+      "width": 128,
+      "height": 128
+    },
+    "zephyr_air_volley_icon": {
+      "x": 512,
+      "y": 384,
+      "width": 128,
+      "height": 128
+    },
+    "zephyr_cutting_storm_icon": {
+      "x": 640,
+      "y": 384,
+      "width": 128,
+      "height": 128
+    }
+  }
+}

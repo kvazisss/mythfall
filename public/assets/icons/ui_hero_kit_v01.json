@@ -1,0 +1,44 @@
+{
+  "image": "ui_hero_kit_v01.png",
+  "width": 256,
+  "height": 384,
+  "cell": 128,
+  "frames": {
+    "hero_archer_weapon_icon": {
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "hero_archer_active_icon": {
+      "x": 128,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "hero_mage_weapon_icon": {
+      "x": 0,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "hero_mage_active_icon": {
+      "x": 128,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "hero_druid_weapon_icon": {
+      "x": 0,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    },
+    "hero_druid_active_icon": {
+      "x": 128,
+      "y": 256,
+      "width": 128,
+      "height": 128
+    }
+  }
+}

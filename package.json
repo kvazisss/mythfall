@@ -1,0 +1,15 @@
+{
+  "name": "mythfall",
+  "version": "0.0.3",
+  "displayVersion": "0.03",
+  "description": "MYTHFALL — 2D top-down fantasy action roguelite / survivor-like",
+  "private": true,
+  "scripts": {
+    "test": "node --test tools/smoke-prototype.cjs",
+    "test:poses": "node --test tools/smoke-prototype-poses.cjs",
+    "check:fire": "node tools/check-fire-and-gaps.mjs",
+    "check:boss": "node tools/check-boss-shaders.mjs",
+    "check:browser": "node tools/check-prototype-browser.mjs",
+    "validate": "node tools/validate-assets.mjs"
+  }
+}

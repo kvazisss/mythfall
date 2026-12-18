@@ -1,0 +1,23 @@
+{
+  "image": "forest_slime_idle.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "frameCount": 4,
+  "pivot": {
+    "x": 64,
+    "y": 108
+  },
+  "clips": {
+    "idle": {
+      "direction": "S",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

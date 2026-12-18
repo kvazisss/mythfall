@@ -1,0 +1,92 @@
+{
+  "image": "ui_pickups_v01.png",
+  "width": 896,
+  "height": 256,
+  "cell": 128,
+  "frames": {
+    "pickup_xp_green": {
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_xp_blue": {
+      "x": 128,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_xp_purple": {
+      "x": 256,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_xp_red": {
+      "x": 384,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_xp_gold": {
+      "x": 512,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_coin": {
+      "x": 640,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_heart": {
+      "x": 768,
+      "y": 0,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_magnet": {
+      "x": 0,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_hourglass": {
+      "x": 128,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_bomb": {
+      "x": 256,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_boots": {
+      "x": 384,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_rage": {
+      "x": 512,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_chest_mini": {
+      "x": 640,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    },
+    "pickup_chest_final": {
+      "x": 768,
+      "y": 128,
+      "width": 128,
+      "height": 128
+    }
+  }
+}

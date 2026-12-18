@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "id": "pickup_xp_blue_v01",
+  "assetId": "pickup_xp_blue",
+  "image": "pickup_xp_blue_v01.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "columns": 3,
+  "rows": 2,
+  "padding": 2,
+  "stride": 132,
+  "frameCount": 6,
+  "imageWidth": 396,
+  "imageHeight": 264,
+  "pivot": {
+    "x": 64,
+    "y": 105
+  },
+  "clips": {
+    "idle": {
+      "name": "idle",
+      "direction": "omni",
+      "fps": 7,
+      "loop": true,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "events": []
+    }
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 2,
+      "y": 2,
+      "width": 128,
+      "height": 128
+    },
+    {
+      "index": 1,
+      "x": 134,
+      "y": 2,
+      "width": 128,
+      "height": 128
+    },
+    {
+      "index": 2,
+      "x": 266,
+      "y": 2,
+      "width": 128,
+      "height": 128
+    },
+    {
+      "index": 3,
+      "x": 2,
+      "y": 134,
+      "width": 128,
+      "height": 128
+    },
+    {
+      "index": 4,
+      "x": 134,
+      "y": 134,
+      "width": 128,
+      "height": 128
+    },
+    {
+      "index": 5,
+      "x": 266,
+      "y": 134,
+      "width": 128,
+      "height": 128
+    }
+  ],
+  "sourcePath": "assets/source/shared/pickups/clearing_pickup_palettes_v01.json",
+  "xp": 5
+}

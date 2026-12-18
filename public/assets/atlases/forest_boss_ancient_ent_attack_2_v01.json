@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "id": "forest_boss_ancient_ent_attack_2_v01",
+  "assetId": "forest_boss_ancient_ent_attack_2",
+  "image": "forest_boss_ancient_ent_attack_2_v01.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "columns": 6,
+  "rows": 3,
+  "padding": 2,
+  "stride": 260,
+  "frameCount": 18,
+  "imageWidth": 1560,
+  "imageHeight": 780,
+  "pivot": {
+    "x": 128,
+    "y": 128
+  },
+  "clips": {
+    "arm_arc": {
+      "name": "arm_arc",
+      "direction": "E",
+      "fps": 17,
+      "loop": false,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "events": []
+    },
+    "ground_impact": {
+      "name": "ground_impact",
+      "direction": "omni",
+      "fps": 18,
+      "loop": false,
+      "frames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "events": []
+    },
+    "dust": {
+      "name": "dust",
+      "direction": "omni",
+      "fps": 15,
+      "loop": false,
+      "frames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "events": []
+    }
+  },
+  "frames": [
+    {
+      "index": 0,
+      "x": 2,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 1,
+      "x": 262,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 2,
+      "x": 522,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 3,
+      "x": 782,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 4,
+      "x": 1042,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 5,
+      "x": 1302,
+      "y": 2,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 6,
+      "x": 2,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 7,
+      "x": 262,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 8,
+      "x": 522,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 9,
+      "x": 782,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 10,
+      "x": 1042,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 11,
+      "x": 1302,
+      "y": 262,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 12,
+      "x": 2,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 13,
+      "x": 262,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 14,
+      "x": 522,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 15,
+      "x": 782,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 16,
+      "x": 1042,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    },
+    {
+      "index": 17,
+      "x": 1302,
+      "y": 522,
+      "width": 256,
+      "height": 256
+    }
+  ],
+  "render": {
+    "blend": "normal",
+    "space": "world",
+    "clipAnchors": {
+      "arm_arc": "swing_emitter",
+      "ground_impact": "resolved_impact_ground",
+      "dust": "resolved_impact_ground"
+    },
+    "phaseSync": {
+      "arm_arc": {
+        "start": "arm_arc_start",
+        "rotateFrom": "E"
+      },
+      "ground_impact": {
+        "start": "arm_slam_impact"
+      },
+      "dust": {
+        "start": "arm_slam_impact"
+      }
+    }
+  },
+  "source": {
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "packs": [
+      "https://kenney.nl/assets/particle-pack"
+    ]
+  }
+}
