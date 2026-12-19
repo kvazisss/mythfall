@@ -66,6 +66,15 @@
   const overlay = document.getElementById("overlay");
   const panel = document.getElementById("panel");
   const keys = new Set();
+  const isTouch = ("ontouchstart" in window) || ((navigator.maxTouchPoints || 0) > 0);
+  let hudHitboxes = { activeBtn: null, pauseBtn: null };
+  const touchJoy = { active: false, id: null, ox: 0, oy: 0, kx: 0, ky: 0, maxR: 50, vx: 0, vy: 0 };
+  function resetTouchJoy() {
+    touchJoy.active = false;
+    touchJoy.id = null;
+    touchJoy.vx = 0;
+    touchJoy.vy = 0;
+  }
   const SAVE_KEY = "mythfall.prototype.v1";
   const FIXED_STEP = 1 / 60;
   const heroUpgradesList = [
@@ -1374,7 +1383,10 @@
         ad = null;
         break;
     }
-    if (run?.phase !== "playing") keys.clear();
+    if (run?.phase !== "playing") {
+      keys.clear();
+      resetTouchJoy();
+    }
     renderOverlay(true);
     if (action === "codex-back") panel.querySelector('[data-action="encyclopedia"]')?.focus({ preventScroll: true });
     if (action === "hero") panel.querySelector('[data-action="hero"][aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -1502,15 +1514,90 @@
   window.addEventListener("keyup", event => keys.delete(event.code));
   window.addEventListener("blur", () => {
     keys.clear();
+    resetTouchJoy();
     if (run?.phase === "playing") dispatch("pause");
   });
+
+  function canvasTouchPoint(touch) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+  }
+  function hitCircle(pt, btn) {
+    return !!btn && Math.hypot(pt.x - btn.x, pt.y - btn.y) <= btn.r;
+  }
+  canvas.addEventListener("touchstart", event => {
+    if (!run || run.phase !== "playing" || ad) return;
+    event.preventDefault();
+    for (const touch of event.changedTouches) {
+      const pt = canvasTouchPoint(touch);
+      if (hitCircle(pt, hudHitboxes.pauseBtn)) {
+        globalThis.MythfallAudio?.uiClick();
+        dispatch("pause");
+        return;
+      }
+      if (hitCircle(pt, hudHitboxes.activeBtn)) {
+        game.activate(run);
+        continue;
+      }
+      if (!touchJoy.active) {
+        touchJoy.active = true;
+        touchJoy.id = touch.identifier;
+        touchJoy.ox = touchJoy.kx = pt.x;
+        touchJoy.oy = touchJoy.ky = pt.y;
+        touchJoy.vx = 0;
+        touchJoy.vy = 0;
+      }
+    }
+  }, { passive: false });
+  canvas.addEventListener("touchmove", event => {
+    if (!touchJoy.active || !run || run.phase !== "playing" || ad) return;
+    for (const touch of event.changedTouches) {
+      if (touch.identifier !== touchJoy.id) continue;
+      event.preventDefault();
+      const pt = canvasTouchPoint(touch);
+      const dx = pt.x - touchJoy.ox;
+      const dy = pt.y - touchJoy.oy;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, touchJoy.maxR);
+      if (dist > 0.001) {
+        touchJoy.kx = touchJoy.ox + (dx / dist) * clamped;
+        touchJoy.ky = touchJoy.oy + (dy / dist) * clamped;
+      } else {
+        touchJoy.kx = touchJoy.ox;
+        touchJoy.ky = touchJoy.oy;
+      }
+      if (dist < 7) {
+        touchJoy.vx = 0;
+        touchJoy.vy = 0;
+      } else {
+        const mag = Math.min(1, dist / touchJoy.maxR);
+        touchJoy.vx = (dx / dist) * mag;
+        touchJoy.vy = (dy / dist) * mag;
+      }
+    }
+  }, { passive: false });
+  const endTouch = event => {
+    if (!touchJoy.active) return;
+    for (const touch of event.changedTouches) {
+      if (touch.identifier === touchJoy.id) {
+        resetTouchJoy();
+        break;
+      }
+    }
+  };
+  canvas.addEventListener("touchend", endTouch, { passive: true });
+  canvas.addEventListener("touchcancel", endTouch, { passive: true });
 
   function resize() {
     display.width = canvas.clientWidth;
     display.height = canvas.clientHeight;
     display.ratio = Math.min(window.devicePixelRatio || 1, graphics.quality==="low"?1:2);
-    // Slightly closer framing keeps forest actors readable without crowding the HUD.
-    display.scale = Math.max(.74, Math.min(1.38, (display.height / 685) * graphics.zoom));
+    // Portrait phones get a wider horizontal framing so threats from left/right remain readable.
+    if (display.width < display.height) {
+      display.scale = Math.max(.68, Math.min(1.05, (Math.min(display.width * 1.35, display.height) / 685) * graphics.zoom));
+    } else {
+      display.scale = Math.max(.74, Math.min(1.38, (display.height / 685) * graphics.zoom));
+    }
     canvas.width = Math.round(display.width * display.ratio);
     canvas.height = Math.round(display.height * display.ratio);
   }
@@ -1831,10 +1918,11 @@
   }
 
   function hud() {
-    hudRenderer?.render({
+    const boxes = hudRenderer?.render({
       ctx, display, run, game, tutorial, heroes, uiAtlases,
-      circle, text, clock, hudIcon,
+      circle, text, clock, hudIcon, touchJoy, isTouch,
     });
+    if (boxes) hudHitboxes = boxes;
   }
 
   function atmosphere(view) {
@@ -1910,10 +1998,15 @@
       accumulator -= FIXED_STEP;
       if (!run || run.phase !== "playing" || ad) continue;
       const down = (...list) => list.some(code => keys.has(code));
-      game.advance(run, FIXED_STEP, {
-        x: Number(down("KeyD", "ArrowRight")) - Number(down("KeyA", "ArrowLeft")),
-        y: Number(down("KeyS", "ArrowDown")) - Number(down("KeyW", "ArrowUp")),
-      }, view);
+      let ix = Number(down("KeyD", "ArrowRight")) - Number(down("KeyA", "ArrowLeft"));
+      let iy = Number(down("KeyS", "ArrowDown")) - Number(down("KeyW", "ArrowUp"));
+      if (touchJoy.active) {
+        ix += touchJoy.vx;
+        iy += touchJoy.vy;
+      }
+      const imag = Math.hypot(ix, iy);
+      if (imag > 1) { ix /= imag; iy /= imag; }
+      game.advance(run, FIXED_STEP, { x: ix, y: iy }, view);
       if (tutorial) updateTutorial(FIXED_STEP);
       if (stand && sandboxGodMode && run.player) {
         run.player.hp = run.player.maxHp;
@@ -1987,6 +2080,17 @@
     }
     setTimeout(finishBoot, 2200);
   }
+
+  globalThis.__mythfallMobileDebug = () => run ? ({
+    x: run.player.x,
+    y: run.player.y,
+    phase: run.phase,
+    activeLeft: run.activeLeft,
+    activeCd: run.activeCd,
+    activeBtn: hudHitboxes.activeBtn,
+    pauseBtn: hudHitboxes.pauseBtn,
+    joyActive: touchJoy.active,
+  }) : null;
 
   window.addEventListener("resize", resize);
   resize();

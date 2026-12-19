@@ -134,39 +134,52 @@
     return lines.length ? lines : [""];
   }
 
-  function render({ ctx, display, run, game, tutorial, heroes, uiAtlases, circle, text, clock, hudIcon }) {
+  function render({ ctx, display, run, game, tutorial, heroes, uiAtlases, circle, text, clock, hudIcon, touchJoy, isTouch }) {
     const { width, height } = display;
     const p = run.player;
-    const small = width < 550;
-    const left = small ? 7 : 17;
-    const top = small ? 9 : 17;
+    const small = width < 560;
+    const left = small ? 10 : 17;
+    const top = small ? 10 : 17;
+
+    // 0. Top-left Pause Button (always visible on mobile/touch)
+    let pauseBtn = null;
+    if (small || isTouch) {
+      const ps = 42;
+      plaque(ctx, left, top, ps, ps, 12);
+      ctx.fillStyle = "#ffe6a6";
+      ctx.fillRect(left + 14, top + 12, 4.5, 18);
+      ctx.fillRect(left + 23.5, top + 12, 4.5, 18);
+      pauseBtn = { x: left + ps / 2, y: top + ps / 2, r: ps / 2 + 6 };
+    }
 
     // 1. Top-center Wave, Timer, Weather & Run Progress Bar
-    const progW = small ? Math.min(260, width * 0.58) : Math.min(420, width * 0.48);
-    const progX = (width - progW) / 2;
+    const radarR = small ? 34 : 70;
+    const progX = small ? (left + 50) : ((width - Math.min(420, width * 0.48)) / 2);
+    const progW = small ? Math.max(156, width - (left + 50) - (radarR * 2 + left + 8)) : Math.min(420, width * 0.48);
     const progH = small ? 52 : 64;
-    plaque(ctx, progX, top, progW, progH, 18);
+    plaque(ctx, progX, top, progW, progH, small ? 14 : 18);
     const wTag = run.weather && run.weather.id !== "clear" ? " · " + run.weather.icon : "";
     const clockStr = clock(run.elapsed);
-    const clockW = measure(ctx, clockStr, small ? 14 : 18);
-    fitText(ctx, "Волна " + run.wave + "/5 · " + run.waveName + wTag, progX + 16, top + (small ? 21 : 27), progW - 42 - clockW, "#f6d892", small ? 12 : 15, "left");
-    fitText(ctx, clockStr, progX + progW - 16, top + (small ? 21 : 27), clockW + 6, "#fff6e0", small ? 14 : 18, "right");
-    const barX = progX + 16, barY = top + (small ? 32 : 39), barW = progW - 32, barH = small ? 10 : 12;
+    const clockW = measure(ctx, clockStr, small ? 13 : 18);
+    fitText(ctx, "Волна " + run.wave + "/5 · " + run.waveName + wTag, progX + 12, top + (small ? 20 : 27), progW - 30 - clockW, "#f6d892", small ? 11.5 : 15, "left");
+    fitText(ctx, clockStr, progX + progW - 12, top + (small ? 20 : 27), clockW + 6, "#fff6e0", small ? 13 : 18, "right");
+    const barX = progX + 12, barY = top + (small ? 31 : 39), barW = progW - 24, barH = small ? 9 : 12;
     const progVal = game.runProgress ? game.runProgress(run) : Math.min(1, run.elapsed / run.stage.time);
     gauge(ctx, barX, barY, barW, barH, progVal, run.finalSpawned ? "#ff6854" : "#ffd666", run.finalSpawned ? "#b02028" : "#d98224");
     for (let i = 0; i < run.stage.minis; i++) {
       const mx = barX + barW * ((i + 1) / (run.stage.minis + 1));
       const cleared = i < run.miniCount;
-      circle(mx, barY + barH / 2, small ? 4 : 4.6, cleared ? "#7be66e" : "#ffe078", "#140d09", 1.5);
+      circle(mx, barY + barH / 2, small ? 3.5 : 4.6, cleared ? "#7be66e" : "#ffe078", "#140d09", 1.5);
     }
-    circle(barX + barW - 2, barY + barH / 2, small ? 4.8 : 5.5, "#ff4d4d", "#140d09", 1.6);
+    circle(barX + barW - 2, barY + barH / 2, small ? 4.2 : 5.5, "#ff4d4d", "#140d09", 1.6);
 
     // 2. Boss & Mini-Boss HP Bar
     const boss = run.foes.find(enemy => enemy.kind === "final") || run.foes.find(enemy => enemy.kind === "mini");
+    const topClearY = top + Math.max(progH, small ? radarR * 2 : progH);
     if (boss) {
       const isFinal = boss.kind === "final";
-      const length = Math.min(isFinal ? 360 : 300, width * 0.54);
-      const y = top + progH + 10;
+      const length = small ? Math.min(width - 24, 320) : Math.min(isFinal ? 360 : 300, width * 0.54);
+      const y = topClearY + 10;
       plaque(ctx, (width - length) / 2, y, length, 42, 14);
       const tag = isFinal ? "★ БОСС · " : "МИНИ-БОСС · ";
       const hpStr = Math.ceil(boss.hp) + " / " + Math.ceil(boss.maxHp);
@@ -182,10 +195,10 @@
       const [titleTxt, line1, accent] = TUTORIAL_STEPS[tutorial.step] ?? TUTORIAL_STEPS[0];
       const line2 = tutorial.goalLabel || "[Tab] пропустить обучение";
       const titleSize = small ? 12 : 14;
-      const bodySize = small ? 11 : 13.5;
-      const goalSize = small ? 10 : 12;
-      const padX = small ? 18 : 28;
-      const maxBoxW = Math.min(660, width - 32);
+      const bodySize = small ? 11.5 : 13.5;
+      const goalSize = small ? 10.5 : 12;
+      const padX = small ? 16 : 28;
+      const maxBoxW = Math.min(660, width - 24);
       const innerMaxW = maxBoxW - padX * 2;
       const bodyLines = wrapLines(ctx, line1, innerMaxW, bodySize);
       const goalLines = wrapLines(ctx, line2, innerMaxW, goalSize);
@@ -194,11 +207,11 @@
         ...bodyLines.map(l => measure(ctx, l, bodySize)),
         ...goalLines.map(l => measure(ctx, l, goalSize)),
       );
-      const tw = Math.min(maxBoxW, Math.max(small ? 260 : 380, Math.ceil(widest + padX * 2)));
+      const tw = Math.min(maxBoxW, Math.max(small ? 240 : 380, Math.ceil(widest + padX * 2)));
       const lineH1 = small ? 16 : 19;
       const lineH2 = small ? 14 : 17;
       const th = (small ? 30 : 36) + bodyLines.length * lineH1 + goalLines.length * lineH2 + (small ? 12 : 16);
-      const tx = (width - tw) / 2, ty = top + progH + 14;
+      const tx = (width - tw) / 2, ty = topClearY + 12;
       plaque(ctx, tx, ty, tw, th, 16);
       let cy = ty + (small ? 20 : 24);
       fitText(ctx, titleTxt, width / 2, cy, tw - padX * 2, accent, titleSize, "center");
@@ -219,16 +232,16 @@
       if (bAlpha > 0.02) {
         ctx.save();
         ctx.globalAlpha = bAlpha;
-        const padX = 24;
-        const maxBW = Math.min(560, width - 32);
+        const padX = 20;
+        const maxBW = Math.min(560, width - 24);
         const subLines = run.banner.sub ? wrapLines(ctx, run.banner.sub, maxBW - padX * 2, 11.5) : [];
         const widest = Math.max(
           measure(ctx, run.banner.text, 14),
           ...subLines.map(l => measure(ctx, l, 11.5)),
         );
-        const bw = Math.min(maxBW, Math.max(240, Math.ceil(widest + padX * 2)));
+        const bw = Math.min(maxBW, Math.max(220, Math.ceil(widest + padX * 2)));
         const bh = 28 + (subLines.length ? subLines.length * 15 + 8 : 4);
-        const bx = (width - bw) / 2, by = top + progH + (boss ? 60 : 14);
+        const bx = (width - bw) / 2, by = topClearY + (boss ? 60 : 12);
         plaque(ctx, bx, by, bw, bh, 12);
         fitText(ctx, run.banner.text, width / 2, by + 20, bw - padX * 2, run.banner.color || "#ffe28a", 14, "center");
         subLines.forEach((l, i) => {
@@ -239,14 +252,14 @@
     }
 
     // 4. Top-right Radar
-    const radius = small ? 45 : 70;
+    const radius = radarR;
     const cx = width - radius - left, cy = radius + top;
     plaque(ctx, cx - radius, cy - radius, radius * 2, radius * 2);
     circle(cx, cy, radius - 5, null, "#c4b8aa63");
     circle(cx, cy, radius * 0.48, null, "#e2cb9938");
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2;
-      circle(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, 2.8, "#ffe6a0", "#574154");
+      circle(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, small ? 2.2 : 2.8, "#ffe6a0", "#574154");
     }
     for (const marker of [...run.foes, ...run.chests.map(chest => ({ ...chest, kind: "chest" }))]) {
       const dx = marker.x - p.x;
@@ -254,18 +267,18 @@
       const dist = Math.hypot(dx, dy);
       const tracked = marker.kind !== "mob";
       if (dist > 520 && !tracked) continue;
-      const scale = (radius - 7) / Math.max(dist, 520);
-      circle(cx + dx * scale, cy + dy * scale, tracked ? 3.8 : 2.2, RADAR_COLORS[marker.kind]);
+      const scale = (radius - 6) / Math.max(dist, 520);
+      circle(cx + dx * scale, cy + dy * scale, tracked ? 3.5 : 2.0, RADAR_COLORS[marker.kind]);
     }
-    circle(cx, cy, 4, "#fff");
+    circle(cx, cy, 3.6, "#fff");
 
     // 5. Bottom-center Wide XP Bar + Simple Red HP Bar directly above it
-    const xpW = small ? Math.min(250, width * 0.54) : Math.min(540, width * 0.48);
+    const xpW = small ? (width - 24) : Math.min(540, width * 0.48);
     const xpH = small ? 24 : 28;
     const xpX = (width - xpW) / 2;
-    const xpY = height - xpH - (small ? 8 : 14);
-    const hpBarH = small ? 12 : 14;
-    const hpBarY = xpY - hpBarH - 6;
+    const xpY = height - xpH - (small ? 12 : 14);
+    const hpBarH = small ? 11 : 14;
+    const hpBarY = xpY - hpBarH - 5;
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(xpX, hpBarY + 2, xpW, hpBarH, hpBarH / 2);
@@ -286,27 +299,32 @@
     plaque(ctx, xpX, xpY, xpW, xpH, xpH / 2);
     const lvLabel = "Ур. " + run.level;
     const lvFont = small ? 11 : 13;
-    const lvW = Math.max(small ? 46 : 58, Math.ceil(measure(ctx, lvLabel, lvFont)) + 22);
-    fitText(ctx, lvLabel, xpX + 14, xpY + (small ? 16 : 19), lvW - 14, "#fce2aa", lvFont, "left");
-    gauge(ctx, xpX + lvW, xpY + (small ? 8 : 9), Math.max(24, xpW - lvW - 14), small ? 8 : 10, run.xp / run.goal, "#87edff", "#5c78eb");
+    const lvW = Math.max(small ? 46 : 58, Math.ceil(measure(ctx, lvLabel, lvFont)) + 20);
+    fitText(ctx, lvLabel, xpX + 12, xpY + (small ? 16 : 19), lvW - 12, "#fce2aa", lvFont, "left");
+    gauge(ctx, xpX + lvW, xpY + (small ? 8 : 9), Math.max(24, xpW - lvW - 12), small ? 8 : 10, run.xp / run.goal, "#87edff", "#5c78eb");
 
-    // 6. Bottom-left Kills & Gold Counter
+    // 6. Bottom-left Kills & Gold Counter (elevated above HP/XP bar on mobile portrait!)
     const killsStr = String(run.kills);
     const coins = String(Math.floor(run.gold));
-    const killsW = Math.ceil(measure(ctx, killsStr, 15));
-    const coinsW = Math.ceil(measure(ctx, coins, 15));
-    const goldX = left + 46 + killsW + 12;
-    const counterW = (goldX - left) + 38 + coinsW + 14;
-    plaque(ctx, left, height - 54, counterW, 40);
-    hudIcon("kills", left + 6, height - 50, 32);
-    fitText(ctx, killsStr, left + 41, height - 29, killsW + 6, "#fff4df", 15, "left");
-    hudIcon("gold", goldX, height - 50, 32);
-    fitText(ctx, coins, goldX + 35, height - 29, coinsW + 6, "#ffdc81", 15, "left");
+    const killsW = Math.ceil(measure(ctx, killsStr, small ? 14 : 15));
+    const coinsW = Math.ceil(measure(ctx, coins, small ? 14 : 15));
+    const iconSz = small ? 24 : 32;
+    const counterH = small ? 34 : 40;
+    const counterY = small ? (hpBarY - counterH - 12) : (height - 54);
+    const goldX = left + (small ? 36 : 46) + killsW + (small ? 8 : 12);
+    const counterW = (goldX - left) + (small ? 30 : 38) + coinsW + 12;
+    plaque(ctx, left, counterY, counterW, counterH);
+    hudIcon("kills", left + 6, counterY + Math.round((counterH - iconSz) / 2), iconSz);
+    fitText(ctx, killsStr, left + (small ? 33 : 41), counterY + Math.round(counterH * 0.64), killsW + 6, "#fff4df", small ? 14 : 15, "left");
+    hudIcon("gold", goldX, counterY + Math.round((counterH - iconSz) / 2), iconSz);
+    fitText(ctx, coins, goldX + (small ? 27 : 35), counterY + Math.round(counterH * 0.64), coinsW + 6, "#ffdc81", small ? 14 : 15, "left");
 
-    // 7. Bottom-right Active Ability Button
+    // 7. Bottom-right Active Ability Button (thumb-friendly above HP/XP bar on mobile!)
     const hero = heroes[run.hero];
-    const ax = width - left - 36, ay = height - 53;
-    plaque(ctx, ax - 36, ay - 36, 72, 72);
+    const btnR = 36;
+    const ax = width - left - btnR;
+    const ay = small ? (hpBarY - btnR - 14) : (height - 53);
+    plaque(ctx, ax - btnR, ay - btnR, btnR * 2, btnR * 2);
     if (hero.activeIcon === "bastion") {
       hudIcon("bastion", ax - 26, ay - 26, 52);
     } else {
@@ -330,6 +348,35 @@
       plaque(ctx, ax - 27 - length, ay - 13, length, 26, 10);
       fitText(ctx, hero.active, ax - 37, ay + 5, length - 20, "#f8e6bf", 13, "right");
     }
+
+    // 8. Floating Virtual Touch Joystick (shown while thumb is dragging)
+    if (touchJoy?.active) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(touchJoy.ox, touchJoy.oy, touchJoy.maxR, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(22, 16, 14, 0.34)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(242, 195, 92, 0.52)";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(touchJoy.kx, touchJoy.ky, 22, 0, Math.PI * 2);
+      const knobGrad = ctx.createRadialGradient(touchJoy.kx - 5, touchJoy.ky - 5, 3, touchJoy.kx, touchJoy.ky, 22);
+      knobGrad.addColorStop(0, "rgba(255, 232, 164, 0.88)");
+      knobGrad.addColorStop(1, "rgba(196, 136, 42, 0.78)");
+      ctx.fillStyle = knobGrad;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#180f0a";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    return {
+      activeBtn: { x: ax, y: ay, r: btnR + 6 },
+      pauseBtn,
+    };
   }
 
   globalThis.MythfallHud = { drawHeroDamageBar, render, plaque, gauge };

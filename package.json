@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test tools/smoke-prototype.cjs",
     "test:poses": "node --test tools/smoke-prototype-poses.cjs",
+    "test:mobile": "node tools/check-mobile-vertical.mjs",
     "check:fire": "node tools/check-fire-and-gaps.mjs",
     "check:boss": "node tools/check-boss-shaders.mjs",
     "check:browser": "node tools/check-prototype-browser.mjs",
