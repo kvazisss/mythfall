@@ -108,7 +108,6 @@
       pool = Array.from({ length: 2 }, () => {
         const a = new Audio(SFX_FILES[key]);
         a.preload = "auto";
-        a.addEventListener("ended", () => { activeSfxCount = Math.max(0, activeSfxCount - 1); });
         return a;
       });
       sfxPools.set(key, pool);
@@ -116,8 +115,14 @@
     return pool;
   }
 
-  function preloadSfx() {
-    for (const key of Object.keys(SFX_FILES)) getPool(key);
+  function countActiveSfx() {
+    let n = 0;
+    for (const pool of sfxPools.values()) {
+      for (let i = 0; i < pool.length; i++) {
+        if (!pool[i].paused && !pool[i].ended) n++;
+      }
+    }
+    return n;
   }
 
   function allow(tag, minGapMs) {
@@ -130,26 +135,20 @@
   function playSfx(key, { vol = 0.35, rate = 1, jitter = 0.05, minGap = 140, priority = false } = {}) {
     if (!settings.enabled || settings.sfxVolume <= 0.005 || document.hidden) return;
     if (!allow(key, minGap)) return;
-    if (!priority && activeSfxCount >= MAX_ACTIVE_SFX) return;
+    if (!priority && countActiveSfx() >= MAX_ACTIVE_SFX) return;
     const pool = getPool(key);
     if (!pool) return;
 
     const el = pool.find(a => a.paused || a.ended) || (priority ? pool[0] : null);
     if (!el) return;
     try {
-      if (!el.paused && !el.ended) {
-        el.pause();
-        activeSfxCount = Math.max(0, activeSfxCount - 1);
-      }
+      if (!el.paused && !el.ended) el.pause();
       el.currentTime = 0;
       el.volume = Math.max(0, Math.min(1, vol * settings.sfxVolume));
       el.playbackRate = Math.max(0.55, Math.min(1.8, rate * (1 + (Math.random() * 2 - 1) * jitter)));
-      activeSfxCount++;
       const p = el.play();
-      if (p && p.catch) p.catch(() => { activeSfxCount = Math.max(0, activeSfxCount - 1); });
-    } catch {
-      activeSfxCount = Math.max(0, activeSfxCount - 1);
-    }
+      if (p && p.catch) p.catch(() => {});
+    } catch {}
   }
 
   const api = {
@@ -181,7 +180,6 @@
     unlock() {
       if (!unlocked) {
         unlocked = true;
-        preloadSfx();
       }
       syncMusic(false);
     },

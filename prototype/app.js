@@ -33,7 +33,7 @@
     const audioHtml = audio ? '<div class="p-slots-title">Звук и музыка</div>' +
       '<label><input type="checkbox" data-audio="enabled" ' + (audio.settings.enabled ? 'checked' : '') + '><span>Звук в игре</span></label>' +
       volumeSliderHtml("volume", "Громкость эффектов", sfxPct) +
-      '<label><input type="checkbox" data-audio="musicEnabled" ' + (audio.settings.musicEnabled ? 'checked' : '') + '><span>Средневековая музыка</span></label>' +
+      '<label><input type="checkbox" data-audio="musicEnabled" ' + (audio.settings.musicEnabled ? 'checked' : '') + '><span>Музыка</span></label>' +
       volumeSliderHtml("musicVolume", "Громкость музыки", musPct) : "";
     return '<div class="graphics">' + audioHtml + '<div class="p-slots-title">Графика и эффекты</div><label><span>Качество графики</span><select data-graphic="quality">'+
       presets.map(([id,name])=>'<option value="'+id+'" '+(graphics.quality===id?'selected':'')+'>'+name+'</option>').join("")+
