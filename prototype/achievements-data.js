@@ -289,7 +289,14 @@
       check: m => Object.keys(m.achievements ?? {}).filter(k => k !== "rare_collector_45").length >= 45 },
   ];
 
+  CATALOG.forEach((a, idx) => {
+    a.index = idx;
+    a.col = idx % 10;
+    a.row = Math.floor(idx / 10);
+  });
+
   host.MythfallAchievements = {
+    ATLAS: { image: "ui_achievements_32bit_v01.webp", cols: 10, rows: 6 },
     CATEGORIES,
     RARITY_LABELS,
     CATALOG,

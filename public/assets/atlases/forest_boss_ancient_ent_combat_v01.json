@@ -15,32 +15,32 @@
   ],
   "pages": {
     "locomotion": {
-      "image": "forest_boss_ancient_ent_locomotion_v01.png",
+      "image": "forest_boss_ancient_ent_locomotion_v01.webp",
       "metadata": "forest_boss_ancient_ent_locomotion_v01.json",
       "frameCount": 48
     },
     "reactions": {
-      "image": "forest_boss_ancient_ent_reactions_v01.png",
+      "image": "forest_boss_ancient_ent_reactions_v01.webp",
       "metadata": "forest_boss_ancient_ent_reactions_v01.json",
       "frameCount": 48
     },
     "roots": {
-      "image": "forest_boss_ancient_ent_roots_v01.png",
+      "image": "forest_boss_ancient_ent_roots_v01.webp",
       "metadata": "forest_boss_ancient_ent_roots_v01.json",
       "frameCount": 64
     },
     "arm_slam": {
-      "image": "forest_boss_ancient_ent_arm_slam_v01.png",
+      "image": "forest_boss_ancient_ent_arm_slam_v01.webp",
       "metadata": "forest_boss_ancient_ent_arm_slam_v01.json",
       "frameCount": 64
     },
     "wood_spikes": {
-      "image": "forest_boss_ancient_ent_wood_spikes_v01.png",
+      "image": "forest_boss_ancient_ent_wood_spikes_v01.webp",
       "metadata": "forest_boss_ancient_ent_wood_spikes_v01.json",
       "frameCount": 64
     },
     "falling_branches": {
-      "image": "forest_boss_ancient_ent_falling_branches_v01.png",
+      "image": "forest_boss_ancient_ent_falling_branches_v01.webp",
       "metadata": "forest_boss_ancient_ent_falling_branches_v01.json",
       "frameCount": 64
     }

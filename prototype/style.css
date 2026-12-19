@@ -359,14 +359,14 @@ button.danger:hover:not(:disabled) {
 }
 .stage-bg::before {
   content: ""; position: absolute; inset: 0;
-  background: url("../public/assets/ui/ui_menu_bg_artifact.png") center 46% / cover no-repeat;
+  background: url("../public/assets/ui/ui_menu_bg_artifact.webp") center 46% / cover no-repeat;
   transform: scale(1.05); z-index: 0;
   will-change: transform;
   animation: bgDrift 28s ease-in-out infinite;
 }
-.stage-bg.bg-artifact::before { background-image: url("../public/assets/ui/ui_menu_bg_artifact.png"); background-position: center 46%; }
-.stage-bg.bg-sanctuary::before { background-image: url("../public/assets/ui/ui_menu_bg_sanctuary.png"); background-position: center 54%; }
-.stage-bg.bg-realms::before { background-image: url("../public/assets/ui/ui_menu_bg_realms.png"); background-position: center 48%; }
+.stage-bg.bg-artifact::before { background-image: url("../public/assets/ui/ui_menu_bg_artifact.webp"); background-position: center 46%; }
+.stage-bg.bg-sanctuary::before { background-image: url("../public/assets/ui/ui_menu_bg_sanctuary.webp"); background-position: center 54%; }
+.stage-bg.bg-realms::before { background-image: url("../public/assets/ui/ui_menu_bg_realms.webp"); background-position: center 48%; }
 
 .stage-bg .bg-fx {
   position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
@@ -1224,7 +1224,27 @@ button.primary::after {
   background: radial-gradient(circle at 35% 30%, #2a201c, #120d0c);
   border: 2.5px solid #3d2e26;
   box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 232, 184, 0.12);
-  color: rgba(255, 232, 184, 0.32);
+  color: rgba(255, 232, 184, 0.42);
+}
+.ach-icon {
+  display: block; width: 38px; height: 38px;
+  background-image: url("../public/assets/icons/ui_achievements_32bit_v01.webp");
+  background-size: 1000% 600%;
+  background-repeat: no-repeat;
+  image-rendering: -webkit-optimize-contrast;
+}
+.ach-card.locked .ach-icon {
+  filter: grayscale(1) brightness(0.54) contrast(0.95);
+  opacity: 0.72;
+}
+.ach-card.earned .ach-icon, .ach-toast .ach-icon {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+.ach-card.r-rare.earned .ach-icon, .ach-toast.r-rare .ach-icon {
+  filter: brightness(1.08) saturate(1.25) drop-shadow(0 0 6px rgba(244, 190, 76, 0.55));
+}
+.ach-card.r-legendary.earned .ach-icon, .ach-toast.r-legendary .ach-icon {
+  filter: brightness(1.16) saturate(1.35) drop-shadow(0 0 8px rgba(255, 224, 112, 0.75));
 }
 .ach-card.earned .ach-slot {
   background: radial-gradient(circle at 35% 30%, #523b22, #241910);
@@ -1395,4 +1415,38 @@ button.primary::after {
   .ach-grid { grid-template-columns: 1fr; }
   .ach-top-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .meta-col-grid { grid-template-columns: 1fr; }
+}
+
+/* Boot Preloader Overlay */
+.boot-loader {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(circle at 50% 42%, #241918 0%, #120c0c 72%, #0a0707 100%);
+  transition: opacity .34s ease, visibility .34s ease;
+}
+.boot-loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+.boot-box { width: min(360px, 88vw); text-align: center; }
+.boot-title {
+  font-family: var(--font-display); font-size: clamp(36px, 6vw, 54px); font-weight: 700;
+  letter-spacing: 0.12em; color: #fff6e0;
+  text-shadow: 0 4px 0 #140c09, 0 10px 28px rgba(0, 0, 0, 0.85);
+}
+.boot-rule {
+  width: 170px; height: 3px; border-radius: 99px; margin: 10px auto 22px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+.boot-bar {
+  height: 12px; border-radius: 99px; overflow: hidden;
+  background: #17100e; border: 2.5px solid #0d0807;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.82), 0 1px 0 rgba(255, 224, 162, 0.14);
+}
+.boot-bar > i {
+  display: block; height: 100%; width: 0%; border-radius: 99px;
+  background: linear-gradient(90deg, #b87324 0%, #f2c35c 62%, #fff2b2 100%);
+  box-shadow: 0 0 12px rgba(242, 195, 92, 0.45);
+  transition: width .16s ease;
+}
+.boot-label {
+  margin-top: 10px; font-size: 12.5px; color: var(--text-2);
+  letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
 }

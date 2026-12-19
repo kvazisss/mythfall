@@ -1,5 +1,5 @@
 globalThis.MythfallMenuIcons = {
-  image: "ui_menu_32bit_v01.png",
+  image: "ui_menu_32bit_v01.webp",
   folder: "icons",
   width: 256,
   height: 256,

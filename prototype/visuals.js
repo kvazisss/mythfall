@@ -767,7 +767,7 @@
     state.clock += dt;
     return state;
   }
-  const skeletonImg = (() => { const i = new Image(); i.onload = () => {}; i.src = "../public/assets/atlases/summon_skeleton_v01.png"; return i; })();
+  const skeletonImg = (() => { const i = new Image(); i.onload = () => {}; i.src = "../public/assets/atlases/summon_skeleton_v01.webp"; return i; })();
 
   function skeleton(ctx, sk, now) {
     if (!skeletonImg.complete || !skeletonImg.naturalWidth) return false;

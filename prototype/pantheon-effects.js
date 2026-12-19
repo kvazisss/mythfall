@@ -20,20 +20,20 @@
 
   // High-detail black-matte RGBA VFX atlases (4x2 of 256x256 per god)
   const vfxAtlases = {
-    ignis:  loadImg("../public/assets/atlases/ignis_vfx_v01.png"),
-    nerea:  loadImg("../public/assets/atlases/nerea_vfx_v01.png"),
-    terra:  loadImg("../public/assets/atlases/terra_vfx_v01.png"),
-    zephyr: loadImg("../public/assets/atlases/zephyr_vfx_v01.png"),
-    frost:  loadImg("../public/assets/atlases/frost_vfx_v01.png"),
-    volt:   loadImg("../public/assets/atlases/volt_vfx_v01.png"),
+    ignis:  loadImg("../public/assets/atlases/ignis_vfx_v01.webp"),
+    nerea:  loadImg("../public/assets/atlases/nerea_vfx_v01.webp"),
+    terra:  loadImg("../public/assets/atlases/terra_vfx_v01.webp"),
+    zephyr: loadImg("../public/assets/atlases/zephyr_vfx_v01.webp"),
+    frost:  loadImg("../public/assets/atlases/frost_vfx_v01.webp"),
+    volt:   loadImg("../public/assets/atlases/volt_vfx_v01.webp"),
   };
   const phantomImgs = {
-    ignis:  loadImg("../public/assets/atlases/god_phantom_ignis_v01.png"),
-    nerea:  loadImg("../public/assets/atlases/god_phantom_nerea_v01.png"),
-    terra:  loadImg("../public/assets/atlases/god_phantom_terra_v01.png"),
-    zephyr: loadImg("../public/assets/atlases/god_phantom_zephyr_v01.png"),
-    frost:  loadImg("../public/assets/atlases/god_phantom_frost_v01.png"),
-    volt:   loadImg("../public/assets/atlases/god_phantom_volt_v01.png"),
+    ignis:  loadImg("../public/assets/atlases/god_phantom_ignis_v01.webp"),
+    nerea:  loadImg("../public/assets/atlases/god_phantom_nerea_v01.webp"),
+    terra:  loadImg("../public/assets/atlases/god_phantom_terra_v01.webp"),
+    zephyr: loadImg("../public/assets/atlases/god_phantom_zephyr_v01.webp"),
+    frost:  loadImg("../public/assets/atlases/god_phantom_frost_v01.webp"),
+    volt:   loadImg("../public/assets/atlases/god_phantom_volt_v01.webp"),
   };
   const godAuraColors = {
     ignis:  { core: "rgba(255, 168, 64, 0.78)", mid: "rgba(235, 78, 24, 0.34)", spark: "#ffd26a" },

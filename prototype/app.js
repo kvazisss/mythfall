@@ -271,6 +271,13 @@
   const achQueue = [];
   let achShowing = 0;
 
+  function achIconHtml(ach, secret = false) {
+    if (secret || !ach || ach.col === undefined) return "<span>?</span>";
+    const x = (ach.col / 9 * 100).toFixed(4);
+    const y = (ach.row / 5 * 100).toFixed(4);
+    return '<i class="ach-icon" style="background-position:' + x + "% " + y + '%"></i>';
+  }
+
   function pumpAchToasts() {
     while (achShowing < 2 && achQueue.length) {
       const ach = achQueue.shift();
@@ -283,7 +290,7 @@
       const el = document.createElement("div");
       el.className = "ach-toast r-" + ach.rarity;
       el.innerHTML =
-        '<div class="ach-slot toast-slot" aria-hidden="true"><span>' + (rare ? "★" : "◆") + '</span></div>' +
+        '<div class="ach-slot toast-slot" aria-hidden="true">' + achIconHtml(ach, false) + '</div>' +
         '<div class="ach-toast-body">' +
         '<div class="ach-toast-kicker">' + kicker + '</div>' +
         '<div class="ach-toast-name">' + ach.name + '</div>' +
@@ -362,9 +369,8 @@
       const rarityTag = (a.rarity === "rare" || a.rarity === "legendary")
         ? '<span class="ach-rarity ' + rareCls + '">' + (a.rarity === "legendary" ? "✦ " : "★ ") + (rarityLabels[a.rarity] ?? "") + "</span>"
         : "";
-      const slotMark = got ? (a.rarity === "legendary" ? "✦" : a.rarity === "rare" ? "★" : "✓") : (secret ? "?" : "");
       return '<div class="ach-card ' + rareCls + (got ? " earned" : " locked") + '">' +
-        '<div class="ach-slot" aria-hidden="true"><span>' + slotMark + '</span></div>' +
+        '<div class="ach-slot" aria-hidden="true">' + achIconHtml(a, secret) + '</div>' +
         '<div class="ach-info">' +
         '<div class="ach-title-row"><b>' + title + '</b>' + rarityTag + '</div>' +
         '<div class="ach-desc">' + desc + '</div>' + progHtml +
@@ -1937,9 +1943,55 @@
     requestAnimationFrame(tick);
   }
 
+  function bootPreload() {
+    const loader = document.getElementById("boot-loader");
+    const fill = document.getElementById("boot-bar-fill");
+    const label = document.getElementById("boot-label");
+    if (!loader) return;
+    const urls = [
+      "../public/assets/ui/ui_menu_bg_artifact.webp",
+      "../public/assets/ui/ui_menu_bg_sanctuary.webp",
+      "../public/assets/ui/ui_menu_bg_realms.webp",
+      "../public/assets/icons/ui_menu_32bit_v01.webp",
+      "../public/assets/icons/ui_achievements_32bit_v01.webp",
+      "../public/assets/icons/ui_icons_prototype_v01.webp",
+      "../public/assets/portraits/ui_hero_portraits_v01.webp",
+      "../public/assets/portraits/ui_god_portraits_v01.webp",
+      "../public/assets/tiles/forest_terrain_tiles_v01.webp",
+      "../public/assets/atlases/hero_knight_v01.webp",
+    ];
+    let doneCount = 0;
+    let finished = false;
+    const finishBoot = () => {
+      if (finished) return;
+      finished = true;
+      if (fill) fill.style.width = "100%";
+      if (label) label.textContent = "Готово · 100%";
+      setTimeout(() => {
+        loader.classList.add("done");
+        setTimeout(() => loader.remove(), 380);
+      }, 120);
+    };
+    const step = () => {
+      doneCount++;
+      const pct = Math.min(100, Math.round(doneCount * 100 / urls.length));
+      if (fill) fill.style.width = pct + "%";
+      if (label) label.textContent = "Загрузка мира… " + pct + "%";
+      if (doneCount >= urls.length) finishBoot();
+    };
+    for (const url of urls) {
+      const img = new Image();
+      img.onload = step;
+      img.onerror = step;
+      img.src = url;
+    }
+    setTimeout(finishBoot, 2200);
+  }
+
   window.addEventListener("resize", resize);
   resize();
   renderOverlay();
+  bootPreload();
   requestAnimationFrame(tick);
 })();
 
