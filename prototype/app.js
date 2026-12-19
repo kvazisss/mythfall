@@ -68,13 +68,24 @@
   const keys = new Set();
   const SAVE_KEY = "mythfall.prototype.v1";
   const FIXED_STEP = 1 / 60;
-  const upgrades = {
-    maxHp: ["Здоровье", "+5% максимального HP"], damage: ["Урон", "+3% урона"],
-    haste: ["Скорость атаки", "+2% скорости атаки"], speed: ["Движение", "+2% скорости движения"],
-    luck: ["Удача", "+5% удачи"], xp: ["Опыт", "+3% XP"], armor: ["Броня", "+1 к броне"],
-    magnet: ["Сбор", "+5% радиуса сбора"], gold: ["Золото", "+5% золота"], cooldown: ["Перезарядка", "−1% перезарядки активки"],
-    reroll: ["Реролл", "+1 обновление карточек за забег"],
-  };
+  const heroUpgradesList = [
+    ["maxHp", "Здоровье", "+5% максимального HP"],
+    ["damage", "Урон", "+3% урона героя"],
+    ["haste", "Скорость атаки", "+2% скорости атаки"],
+    ["armor", "Броня", "+1 к броне героя"],
+    ["speed", "Движение", "+2% скорости бега"],
+  ];
+  const globalUpgradesList = [
+    ["luck", "Удача", "+5% удачи"],
+    ["xp", "Опыт", "+3% получаемого XP"],
+    ["magnet", "Сбор", "+5% радиуса сбора"],
+    ["gold", "Золото", "+5% золота за забег"],
+    ["cooldown", "Перезарядка", "−1% перезарядки активки"],
+    ["reroll", "Реролл", "+1 обновление карточек"],
+  ];
+  const heroUpgradeLevel = (heroId, key) => meta.heroUpgrades?.[heroId]?.[key] ?? 0;
+  const heroUpgradeCost = (heroId, key) => game.META_PRICES[heroUpgradeLevel(heroId, key)];
+  const upgrades = Object.fromEntries([...heroUpgradesList, ...globalUpgradesList].map(([k, n, d]) => [k, [n, d]]));
   const display = { width: 0, height: 0, scale: 1, ratio: 1 };
   let cameraZoom = 1;
   const TUTORIAL_STAGE1_ZOOM = 1.18;
@@ -229,7 +240,7 @@
     return '<div class="actions">' + buttons.join("") + "</div>";
   }
 
-  const SCROLL_SELECTORS = [".p-body", ".sandbox", ".meta-cards", ".codex-results"];
+  const SCROLL_SELECTORS = [".p-body", ".sandbox", ".meta-cards", ".codex-results", ".ach-list"];
   function captureScrolls(sameScreen) {
     if (!sameScreen) return null;
     return {
@@ -252,6 +263,64 @@
   }
 
   const number = new Intl.NumberFormat("ru-RU");
+  let lastAchPoll = 0;
+  const achToastHost = document.createElement("div");
+  achToastHost.className = "ach-toasts";
+  achToastHost.setAttribute("aria-live", "polite");
+  document.body.appendChild(achToastHost);
+  const achQueue = [];
+  let achShowing = 0;
+
+  function pumpAchToasts() {
+    while (achShowing < 2 && achQueue.length) {
+      const ach = achQueue.shift();
+      achShowing++;
+      const rare = ach.rarity === "rare" || ach.rarity === "legendary";
+      globalThis.MythfallAudio?.achievement?.(rare);
+      const kicker = ach.rarity === "legendary" ? "✦ ЛЕГЕНДАРНОЕ ДОСТИЖЕНИЕ"
+        : ach.rarity === "rare" ? "★ РЕДКОЕ ДОСТИЖЕНИЕ"
+        : "ДОСТИЖЕНИЕ ПОЛУЧЕНО";
+      const el = document.createElement("div");
+      el.className = "ach-toast r-" + ach.rarity;
+      el.innerHTML =
+        '<div class="ach-slot toast-slot" aria-hidden="true"><span>' + (rare ? "★" : "◆") + '</span></div>' +
+        '<div class="ach-toast-body">' +
+        '<div class="ach-toast-kicker">' + kicker + '</div>' +
+        '<div class="ach-toast-name">' + ach.name + '</div>' +
+        '<div class="ach-toast-desc">' + ach.desc + '</div>' +
+        '</div><div class="ach-toast-bar"></div>';
+      achToastHost.appendChild(el);
+      requestAnimationFrame(() => el.classList.add("in"));
+      setTimeout(() => {
+        el.classList.remove("in");
+        el.classList.add("out");
+        setTimeout(() => {
+          el.remove();
+          achShowing = Math.max(0, achShowing - 1);
+          pumpAchToasts();
+        }, 360);
+      }, 4200);
+    }
+  }
+
+  function queueAchievements(list) {
+    if (!list?.length) return;
+    for (const ach of list) achQueue.push(ach);
+    pumpAchToasts();
+  }
+
+  function pollLiveAchievements(force = false) {
+    if (tutorial || sandboxOpen || !game.checkAchievements) return;
+    const now = performance.now();
+    if (!force && now - lastAchPoll < 650) return;
+    lastAchPoll = now;
+    const earned = game.checkAchievements(meta, run);
+    if (earned.length) {
+      save();
+      queueAchievements(earned);
+    }
+  }
+
   function saveOutcome() {
     if (run?.phase !== "result" || run.banked) return;
     const locked = heroOrder.filter(id => !isHeroUnlocked(id));
@@ -259,17 +328,72 @@
     run.unlocks = locked.filter(isHeroUnlocked).map(id => heroes[id].name);
     if (run.openedStage) run.unlocks.push(run.openedStage);
     save();
+    if (run.newAchievements?.length) queueAchievements(run.newAchievements);
   }
 
   function recordScreen() {
-    const rows = game.milestones.map(([id,name,goal]) =>
-      '<li class="' + (meta.achievements[id] ? "earned" : "") + '"><b>' +
-      (meta.achievements[id] ? "✓ " : "◇ ") + name + '</b><span>' + goal + '</span></li>').join("");
-    return '<h1>Личные рекорды</h1><div class="result-grid">' +
-      Object.entries(game.records).map(([id,label]) => '<div class="res-tile"><b>' +
+    const pack = globalThis.MythfallAchievements;
+    const catalog = pack?.CATALOG ?? [];
+    const cats = pack?.CATEGORIES ?? [{ id: "all", name: "Все" }];
+    const rarityLabels = pack?.RARITY_LABELS ?? {};
+    const total = catalog.length;
+    const unlockedCount = catalog.filter(a => meta.achievements[a.id]).length;
+    const pct = total ? Math.round(unlockedCount * 100 / total) : 0;
+    const rareList = catalog.filter(a => a.rarity === "rare" || a.rarity === "legendary");
+    const rareUnlocked = rareList.filter(a => meta.achievements[a.id]).length;
+
+    const renderCard = a => {
+      const got = !!meta.achievements[a.id];
+      const secret = a.hidden && !got;
+      const rareCls = "r-" + a.rarity;
+      const title = secret ? "Секретное достижение" : a.name;
+      const desc = secret ? "Условие скрыто до получения — испытай себя в бою." : a.desc;
+      let progHtml = "";
+      if (!secret && a.progress) {
+        const [rawCur, max] = a.progress(meta, null);
+        const cur = got ? max : Math.min(max, Math.max(0, rawCur));
+        const pPct = Math.min(100, Math.round(cur * 100 / Math.max(1, max)));
+        progHtml = '<div class="ach-prog"><div class="ach-prog-track"><i style="width:' + pPct + '%"></i></div>' +
+          '<span>' + number.format(cur) + " / " + number.format(max) + "</span></div>";
+      }
+      const badge = got
+        ? '<span class="ach-state earned">Открыто</span>'
+        : '<span class="ach-state locked">' + (secret ? "Скрыто" : "Закрыто") + "</span>";
+      const rarityTag = (a.rarity === "rare" || a.rarity === "legendary")
+        ? '<span class="ach-rarity ' + rareCls + '">' + (a.rarity === "legendary" ? "✦ " : "★ ") + (rarityLabels[a.rarity] ?? "") + "</span>"
+        : "";
+      const slotMark = got ? (a.rarity === "legendary" ? "✦" : a.rarity === "rare" ? "★" : "✓") : (secret ? "?" : "");
+      return '<div class="ach-card ' + rareCls + (got ? " earned" : " locked") + '">' +
+        '<div class="ach-slot" aria-hidden="true"><span>' + slotMark + '</span></div>' +
+        '<div class="ach-info">' +
+        '<div class="ach-title-row"><b>' + title + '</b>' + rarityTag + '</div>' +
+        '<div class="ach-desc">' + desc + '</div>' + progHtml +
+        '</div>' + badge + '</div>';
+    };
+
+    let listHtml = "";
+    for (const c of cats.filter(x => x.id !== "all")) {
+      const items = catalog.filter(a => a.cat === c.id);
+      const got = items.filter(a => meta.achievements[a.id]).length;
+      listHtml += '<div class="ach-section-head"><span>' + c.name + '</span><b>' + got + " / " + items.length + '</b></div>' +
+        '<div class="ach-grid">' + items.map(renderCard).join("") + '</div>';
+    }
+
+    return '<div class="stage-bg bg-sanctuary scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
+      '<div class="ach-stage"><div class="stone-box mat-stone ach-window">' +
+      '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОСТИЖЕНИЯ</div></div>' +
+      '<div class="ach-top-records">' +
+      Object.entries(game.records).map(([id, label]) => '<div class="res-tile"><b>' +
         number.format(meta.records[id]) + '</b><span>' + label + '</span></div>').join("") +
-      '</div><h2>Достижения · ' + Object.keys(meta.achievements).length + ' / ' + game.milestones.length +
-      '</h2><ul class="milestones">' + rows + '</ul>' + actions(button("menu","Главное меню"));
+      '</div>' +
+      '<div class="ach-summary">' +
+      '<div class="ach-summary-head"><span>Общий прогресс: <b>' + unlockedCount + ' / ' + total + '</b> (' + pct + '%)</span>' +
+      '<span class="ach-summary-rare">★ Редкие: <b>' + rareUnlocked + ' / ' + rareList.length + '</b></span></div>' +
+      '<div class="ach-summary-bar"><i style="width:' + pct + '%"></i></div>' +
+      '</div>' +
+      '<div class="ach-list rpg-scroll">' + listHtml + '</div>' +
+      actions(button("menu", "← Назад", { ghost: true, noIcon: true })) +
+      '</div></div></div>';
   }
 
   function runReport() {
@@ -300,7 +424,8 @@
     if (!force && sameScreen) return;
     rendered = current;
     overlay.hidden = current === "playing";
-    overlay.classList.toggle("menu-backdrop", ["menu", "hero", "location"].includes(current));
+    const isMenuStage = ["menu", "hero", "location", "records", "meta", "settings"].includes(current) || (current === "encyclopedia" && !readingRunCodex);
+    overlay.classList.toggle("menu-backdrop", isMenuStage);
     if (globalThis.MythfallAudio) {
       if (!run) globalThis.MythfallAudio.setMode("menu");
       else if (current !== "playing") globalThis.MythfallAudio.setMode("silent");
@@ -308,15 +433,16 @@
       else globalThis.MythfallAudio.setMode("battle");
     }
     if (overlay.hidden) return;
-    panel.classList.toggle("full-screen", ["menu", "hero", "location"].includes(current));
-    panel.classList.toggle("wide", ["meta", "encyclopedia", "sandbox"].includes(current));
-    panel.classList.toggle("meta-panel", current === "meta");
+    panel.classList.toggle("full-screen", isMenuStage);
+    panel.classList.toggle("wide", ["sandbox"].includes(current) || (current === "encyclopedia" && readingRunCodex));
+    panel.classList.toggle("meta-panel", false);
+    panel.classList.toggle("achievements-panel", false);
     panel.classList.toggle("pause-modal", current === "pause");
-    panel.classList.toggle("centered-modal", ["death", "chest", "result", "ad", "settings", "records"].includes(current));
-    panel.classList.toggle("settings-modal", current === "settings");
+    panel.classList.toggle("centered-modal", ["death", "chest", "result", "ad"].includes(current));
+    panel.classList.toggle("settings-modal", false);
     panel.classList.toggle("reward-panel", current === "level");
-    panel.classList.toggle("codex-panel", current === "encyclopedia" || current === "sandbox");
-    panel.classList.toggle("mat-tome", current === "encyclopedia");
+    panel.classList.toggle("codex-panel", current === "sandbox" || (current === "encyclopedia" && readingRunCodex));
+    panel.classList.toggle("mat-tome", current === "encyclopedia" && readingRunCodex);
     panel.classList.toggle("mat-basalt", ["death", "result"].includes(current));
     panel.classList.toggle("no-anim", sameScreen);
     panel.setAttribute("aria-live", current === "encyclopedia" || current === "sandbox" ? "off" : "polite");
@@ -324,17 +450,24 @@
     let html = "";
     if (current === "records") html = recordScreen();
     else if (current === "menu") {
+      const firstTime = !isTutorialDone();
       html = '<div class="stage-bg bg-artifact scrim-main"><div class="bg-fx" aria-hidden="true"></div>' +
-        '<div class="main-top-bar">' + (stand ? button("sandbox-start", "Тест-стенд", { ghost: true, noIcon: true }) : button("records", "Достижения", { ghost: true, noIcon: true })) + '</div>' +
+        (stand ? '<div class="main-top-bar">' + button("sandbox-start", "Тест-стенд", { ghost: true, noIcon: true }) + '</div>' : "") +
         '<div class="main-hero">' +
         '<div><h1 class="logo-main">MYTHFALL</h1><div class="logo-rule"></div><div class="logo-ver">v' + APP_VERSION + '</div></div>' +
         '<div class="main-stack">' +
-        button("flow-hero", "Играть", { primary: true, icon: "play" }) +
-        '<div class="main-row2">' + button("meta", "Улучшения", { icon: "upgrades" }) +
-        button("encyclopedia", "Кодекс", { icon: "chest" }) + "</div>" +
-        '<div class="main-row-util">' +
-        button("settings", "Настройки", { ghost: true, noIcon: true }) +
-        button("tutorial-start", isTutorialDone() ? "Обучение" : "★ Обучение", { ghost: true, noIcon: true }) + "</div>" +
+        (firstTime
+          ? button("tutorial-start", "Обучение", { primary: true, icon: "play" })
+          : button("flow-hero", "Играть", { primary: true, icon: "play" })) +
+        button("meta", "Улучшения", { icon: "upgrades" }) +
+        '<div class="main-row2">' +
+        button("encyclopedia", "Кодекс", { icon: "chest" }) +
+        button("records", "Достижения", { noIcon: true }) + "</div>" +
+        (firstTime
+          ? '<div class="main-row-util single">' + button("settings", "Настройки", { ghost: true, noIcon: true }) + "</div>"
+          : '<div class="main-row-util">' +
+            button("settings", "Настройки", { ghost: true, noIcon: true }) +
+            button("tutorial-start", "Обучение", { ghost: true, noIcon: true }) + "</div>") +
         "</div></div>" +
         '<footer class="main-footer"><div class="profile-bar">' +
         '<div class="p-stat" title="Золото">' + icon("gold") + meta.gold + '</div>' +
@@ -342,9 +475,12 @@
         '<div class="p-stat" title="Победы">' + icon("chest") + meta.wins + '</div>' +
         '</div></footer></div>';
     } else if (current === "settings") {
-      html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">НАСТРОЙКИ</div></div>' +
+      html = '<div class="stage-bg bg-artifact scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
+        '<div class="menu-modal-stage"><div class="stone-box mat-stone settings-window">' +
+        '<div class="kr-ribbon-wrap"><div class="kr-ribbon">НАСТРОЙКИ</div></div>' +
         '<div class="p-body rpg-scroll" style="text-align:left">' + graphicsSettings() + '</div>' +
-        actions(button("menu", "Готово", { primary: true, noIcon: true }));
+        actions(button("menu", "Готово", { primary: true, noIcon: true })) +
+        '</div></div></div>';
     } else if (current === "hero") {
       const idx = heroOrder.indexOf(selectedHero);
       const unlockedCount = heroOrder.filter(isHeroUnlocked).length;
@@ -468,40 +604,62 @@
         '<div class="sb-section"><h3>Герои (7) · Локации · Погода · Волны · Накал</h3><div class="sb-row">' + heroBtns + '</div><div class="sb-row">' + mapBtns + '</div><div class="sb-row">' + weatherBtns + '</div><div class="sb-row">' + waveBtns + '</div><div class="sb-row">' + heatBtns + "</div></div>" +
         '<div class="sb-section"><h3>Все 48 автоатак Пантеона (клик — добавить / +1 ур.)</h3>' + autoGroups + "</div></div>";
     } else if (current === "encyclopedia") {
-      html = '<div class="codex"><header class="codex-title"><h1>Кодекс</h1>' +
+      const codexInner = '<div class="codex"><header class="codex-title"><h1>Кодекс</h1>' +
         (readingRunCodex ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← В меню", { ghost: true, noIcon: true })) + '</header>' +
         '<input id="codex-search" type="search" placeholder="Поиск..." autocomplete="off">' +
         '<nav class="codex-filters" aria-label="Разделы энциклопедии"></nav><p class="codex-count" role="status"></p>' +
         '<div class="codex-results" tabindex="0" role="region" aria-label="Статьи энциклопедии"></div></div>';
+      html = readingRunCodex
+        ? codexInner
+        : '<div class="stage-bg bg-sanctuary scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
+          '<div class="menu-modal-stage"><div class="stone-box mat-tome codex-window">' + codexInner + '</div></div></div>';
     } else if (current === "meta") {
       const level = activeLevel();
       const activePrice = game.ACTIVE_PRICES[level - 1];
-      const detail = selectedHero === "knight" ? game.ACTIVE_TIME[level - 1] + " с · перезарядка " + game.ACTIVE_CD[level - 1] + " с" :
-        "Перезарядка " + hero.cd + " с";
-      const premiumGodCards = '<div class="premium-gods-row">' + premiumGodStore.map(g => {
-        const owned = !!meta.premiumGods?.[g.id];
-        return '<div class="p-god-card' + (owned ? " owned" : "") + '">' +
-          art("god_" + g.id + "_portrait", "ui-portrait") +
-          '<div><b>★ ' + g.name + '</b><span>' + g.title + '</span></div>' +
-          (owned ? '<span class="p-god-owned">Открыт</span>' : button("buy-god", g.price, { value: g.id, primary: true, noIcon: true })) +
-          '</div>';
-      }).join("") + '</div>';
-      html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">УЛУЧШЕНИЯ</div></div>' +
-        '<div class="meta-bar"><span class="meta-hero-tag">' + art("hero_" + selectedHero + "_portrait", "ui-portrait") + hero.name + '</span>' +
-        '<div class="p-metric">' + icon("gold") + '<div><b style="color:var(--gold)">' + meta.gold + '</b><span>Золото</span></div></div></div>' +
-        premiumGodCards +
-        '<div class="cards meta-cards">' +
+      const detail = selectedHero === "knight"
+        ? game.ACTIVE_TIME[level - 1] + " с · перезарядка " + game.ACTIVE_CD[level - 1] + " с"
+        : "Перезарядка " + Math.max(16, hero.cd - (level - 1)).toFixed(0) + " с";
+      const heroPicker = '<div class="meta-hero-nav">' +
+        '<button type="button" class="nav-arrow meta-arrow" data-action="meta-hero-step" data-value="-1" aria-label="Предыдущий герой">‹</button>' +
+        '<div class="meta-hero-current">' + art("hero_" + selectedHero + "_portrait", "ui-portrait") +
+        '<div><div class="mhc-kicker">Выбранный герой</div><div class="mhc-name">' + hero.name + (isHeroUnlocked(selectedHero) ? "" : " 🔒") + '</div></div></div>' +
+        '<button type="button" class="nav-arrow meta-arrow" data-action="meta-hero-step" data-value="1" aria-label="Следующий герой">›</button>' +
+        '</div>';
+      const heroCards =
         button("upgrade", hero.active + " · " + level + "/10<span>" + detail +
           (activePrice ? " · " + activePrice + " зол." : " · Максимум") + "</span>",
         { value: "active", icon: hero.activeIcon, disabled: !activePrice || meta.gold < activePrice }) +
-        Object.entries(upgrades).map(([id, [label, detail]]) => {
-          const limit = id === "reroll" ? 5 : 10;
-          const level = meta.upgrades[id];
-          const canBuy = level < limit;
-          return button("upgrade", label + " · " + level + "/" + limit + "<span>" + detail +
-            (canBuy ? " · " + costOf(id) + " зол." : " · Максимум") + "</span>",
-          { value: id, icon: id === "reroll" ? "reroll_meta" : id, disabled: !canBuy || meta.gold < costOf(id) });
-        }).join("") + "</div>" + actions(button("menu", "← Назад", { ghost: true, noIcon: true }));
+        heroUpgradesList.map(([id, label, desc]) => {
+          const lv = heroUpgradeLevel(selectedHero, id);
+          const price = heroUpgradeCost(selectedHero, id);
+          const canBuy = lv < 10;
+          return button("upgrade", label + " · " + lv + "/10<span>" + desc +
+            (canBuy ? " · " + price + " зол." : " · Максимум") + "</span>",
+          { value: "hero:" + id, icon: id, disabled: !canBuy || meta.gold < price });
+        }).join("");
+      const globalCards = globalUpgradesList.map(([id, label, desc]) => {
+        const limit = id === "reroll" ? 5 : 10;
+        const lv = meta.upgrades[id];
+        const canBuy = lv < limit;
+        return button("upgrade", label + " · " + lv + "/" + limit + "<span>" + desc +
+          (canBuy ? " · " + costOf(id) + " зол." : " · Максимум") + "</span>",
+        { value: id, icon: id === "reroll" ? "reroll_meta" : id, disabled: !canBuy || meta.gold < costOf(id) });
+      }).join("");
+      html = '<div class="stage-bg bg-realms scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
+        '<div class="menu-modal-stage"><div class="stone-box mat-stone meta-window">' +
+        '<div class="kr-ribbon-wrap"><div class="kr-ribbon">УЛУЧШЕНИЯ</div></div>' +
+        '<div class="meta-bar centered">' + heroPicker + '</div>' +
+        '<div class="meta-split">' +
+        '<section class="meta-col"><div class="meta-col-head"><span>Улучшения героя · <b>' + hero.name + '</b></span><em>6 ячеек</em></div>' +
+        '<div class="cards meta-col-grid">' + heroCards + '</div></section>' +
+        '<section class="meta-col"><div class="meta-col-head"><span>Общие улучшения</span><em>Для всех · 6 ячеек</em></div>' +
+        '<div class="cards meta-col-grid">' + globalCards + '</div></section>' +
+        '</div>' +
+        '<footer class="meta-footer">' +
+        button("menu", "← Назад", { ghost: true, noIcon: true }) +
+        '<div class="p-metric meta-gold-pill">' + icon("gold") + '<div><b style="color:var(--gold)">' + meta.gold + '</b><span>Золото</span></div></div>' +
+        '</footer>' +
+        '</div></div></div>';
     } else if (current === "level") {
       const tierMap = { Обычная: "r-t1", Необычная: "r-t2", Редкая: "r-t3", Эпическая: "r-t4", Легендарная: "r-t5", Мифическая: "r-t6", Божественная: "r-t7" };
       const tutHint = tutorial
@@ -625,7 +783,7 @@
       html += '<p class="modal-sub">Хранилище браузера недоступно. Прогресс хранится в этой вкладке.</p>';
     }
     const savedScrolls = captureScrolls(sameScreen);
-    const keepStage = sameScreen && ["menu", "hero", "location"].includes(current) ? panel.querySelector(".stage-bg") : null;
+    const keepStage = sameScreen && isMenuStage ? panel.querySelector(".stage-bg") : null;
     if (keepStage) {
       const tmp = document.createElement("div");
       tmp.innerHTML = html;
@@ -648,10 +806,11 @@
     if (current === "sandbox") return;
     if (current === "encyclopedia") {
       globalThis.MythfallEncyclopedia.mount(panel.querySelector(".codex"), art, upgrades, readingRunCodex ? run : null);
+      if (isMenuStage && graphics.quality !== "low") shaders?.mountMenuShader(panel.querySelector(".stage-bg"));
       panel.querySelector("#codex-search").focus({ preventScroll: true });
       return;
     }
-    if (["menu", "hero", "location"].includes(current) && graphics.quality !== "low") {
+    if (isMenuStage && graphics.quality !== "low") {
       shaders?.mountMenuShader(panel.querySelector(".stage-bg"));
     }
     if (!sameScreen) {
@@ -1139,6 +1298,15 @@
         if (!run) screen = "settings";
         break;
       case "meta": if (!run) screen = "meta"; break;
+      case "meta-hero":
+        if (!run && screen === "meta" && Object.hasOwn(heroes, value)) selectedHero = value;
+        break;
+      case "meta-hero-step":
+        if (!run && screen === "meta") {
+          const i = heroOrder.indexOf(selectedHero);
+          selectedHero = heroOrder[(i + Number(value) + heroOrder.length) % heroOrder.length];
+        }
+        break;
       case "encyclopedia":
         if (run?.phase === "pause") readingRunCodex = true;
         else if (!run && screen === "menu") screen = "encyclopedia";
@@ -1147,7 +1315,22 @@
       case "menu": if (!run || run.claimed || sandboxOpen) menu(); break;
       case "upgrade": {
         if (run || screen !== "meta") break;
-        if (value !== "active" && !Object.hasOwn(upgrades, value)) break;
+        if (value?.startsWith("hero:")) {
+          const key = value.slice(5);
+          if (!heroUpgradesList.some(([id]) => id === key)) break;
+          const lv = heroUpgradeLevel(selectedHero, key);
+          const price = heroUpgradeCost(selectedHero, key);
+          if (lv >= 10 || !price || meta.gold < price) break;
+          meta.gold -= price;
+          meta.heroUpgrades ??= {};
+          meta.heroUpgrades[selectedHero] ??= { maxHp: 0, damage: 0, haste: 0, armor: 0, speed: 0 };
+          meta.heroUpgrades[selectedHero][key] = lv + 1;
+          save();
+          globalThis.MythfallAudio?.spend?.();
+          pollLiveAchievements(true);
+          break;
+        }
+        if (value !== "active" && !globalUpgradesList.some(([id]) => id === value)) break;
         const limit = value === "active" ? 10 : value === "reroll" ? 5 : 10;
         const level = value === "active" ? activeLevel() : meta.upgrades[value];
         const price = value === "active" ? game.ACTIVE_PRICES[level - 1] : costOf(value);
@@ -1157,12 +1340,14 @@
         else if (value === "active") meta.heroActive[selectedHero]++;
         else meta.upgrades[value]++;
         save();
+        globalThis.MythfallAudio?.spend?.();
+        pollLiveAchievements(true);
         break;
       }
       case "pause": if (run?.phase === "playing") run.phase = "pause"; break;
       case "resume": if (run?.phase === "pause") run.phase = "playing"; break;
       case "quit": if (run && ["pause", "death"].includes(run.phase)) game.finish(run, false); break;
-      case "card": if (run) game.takeCard(run, Number(value)); break;
+      case "card": if (run) { game.takeCard(run, Number(value)); pollLiveAchievements(true); } break;
       case "reroll": if (run) game.reroll(run); break;
       case "revive": if (run) game.revive(run); break;
       case "chest": if (run) game.closeChest(run); break;
@@ -1194,8 +1379,8 @@
     const target = event.target.closest("button[data-action]");
     if (target) {
       const act = target.dataset.action;
-      if (act === "pause-tab" || act === "hero-step") globalThis.MythfallAudio?.uiTab();
-      else globalThis.MythfallAudio?.uiClick();
+      if (act === "pause-tab" || act === "hero-step" || act === "meta-hero-step") globalThis.MythfallAudio?.uiTab();
+      else if (act !== "upgrade") globalThis.MythfallAudio?.uiClick();
       dispatch(act, target.dataset.value);
     }
   });
@@ -1281,7 +1466,7 @@
       dispatch("flow-hero");
       return;
     }
-    if (!run && ["records","encyclopedia"].includes(screen) && event.code === "Escape") {
+    if (!run && ["records", "encyclopedia", "settings", "meta"].includes(screen) && event.code === "Escape") {
       event.preventDefault();
       dispatch("menu");
       return;
@@ -1422,7 +1607,7 @@
       let x=effect.x+lane*(4+arc*9);
       const y=effect.y-24-arc*(isCrit?46:30)-Math.abs(lane)*3;
       if(effect.impactY!==undefined && run.beacon>0 && Math.abs(x-anchor.x)<36 && Math.abs(y-anchor.y+44)<42)
-        x=anchor.x+(x<anchor.x?-1:1)*36;
+        x+= (x<anchor.x?-1:1)*(36-Math.abs(x-anchor.x)+Math.abs(lane)*6)*run.beacon;
       text(label,x,y,color,sz,"center",true);
       ctx.restore();
     } else if (!visuals?.effect(ctx, effect, anchor)) {
@@ -1737,6 +1922,7 @@
       deathAge = null;
     }
     renderOverlay();
+    if (run?.phase === "playing" && !ad) pollLiveAchievements(false);
     const chest = run?.phase === "chest" ? panel.querySelector(".chest-preview") : null;
     if (chest) visuals?.chestPanel(chest, run.reward.end, (now - chestShownAt) / 1000);
     const dt = run?.phase === "playing" && !ad ? Math.min(.05, frameDelta) : 0;

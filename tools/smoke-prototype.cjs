@@ -210,7 +210,8 @@ test("Награда, достижения и рекорды переживаю�
   assert.equal(saved.records.damage,344);
   assert.equal(saved.heroActive.archer,4);
   assert.equal(saved.premiumHeroes.assassin,true);
-  assert.deepEqual(run.badges,["Охотник","Гроза орды","Без второго шанса"]);
+  assert.equal(game.milestones.length,60);
+  for (const b of ["Охотник","Гроза орды","Без второго шанса","Щит и меч","Неприкасаемый"]) assert.ok(run.badges.includes(b));
   assert.equal(game.claim(run,meta,true),500);
   assert.equal(game.claim(run,meta,true),0);
   assert.equal(meta.gold,623);

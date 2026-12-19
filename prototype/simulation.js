@@ -667,9 +667,15 @@
     return field;
   }
 
+  const HERO_UPGRADE_KEYS = ["maxHp", "damage", "haste", "armor", "speed"];
+  function emptyHeroUpgrades() {
+    return Object.fromEntries(Object.keys(HEROES).map(id => [id, { maxHp: 0, damage: 0, haste: 0, armor: 0, speed: 0 }]));
+  }
   function profile() {
     return { version: 1, gold: 0, wins: 0, runs: 0, kills: 0, difficulty: 0, active: 1,
       heroActive: { archer: 1, mage: 1, druid: 1, berserker: 1, assassin: 1, necromancer: 1 },
+      heroUpgrades: emptyHeroUpgrades(),
+      heroWins: {}, mapWins: {},
       premiumHeroes: {}, premiumGods: {}, achievements: {}, records: {kills:0,level:0,damage:0,gold:0},
       upgrades: { maxHp: 0, damage: 0, haste: 0, speed: 0, xp: 0, armor: 0, magnet: 0, gold: 0, cooldown: 0, luck: 0, reroll: 0 } };
   }
@@ -682,12 +688,21 @@
     fresh.difficulty = valid(raw.difficulty, 0, STAGES.length - 1);
     fresh.active = valid(raw.active, 1, 10);
     for (const id of Object.keys(fresh.heroActive)) fresh.heroActive[id] = valid(raw.heroActive?.[id], 1, 10);
+    for (const id of Object.keys(HEROES)) {
+      for (const k of HERO_UPGRADE_KEYS) fresh.heroUpgrades[id][k] = valid(raw.heroUpgrades?.[id]?.[k], 0, 10);
+      const w = valid(raw.heroWins?.[id], 0, Number.MAX_SAFE_INTEGER);
+      if (w > 0) fresh.heroWins[id] = w;
+    }
+    for (const id of Object.keys(MAPS)) {
+      const w = valid(raw.mapWins?.[id], 0, Number.MAX_SAFE_INTEGER);
+      if (w > 0) fresh.mapWins[id] = w;
+    }
     for (const id of ["berserker", "assassin", "necromancer"]) if (raw.premiumHeroes?.[id]) fresh.premiumHeroes[id] = true;
     for (const id of ["frost", "volt"]) if (raw.premiumGods?.[id]) fresh.premiumGods[id] = true;
     for (const key of Object.keys(fresh.upgrades)) fresh.upgrades[key] = valid(raw.upgrades?.[key], 0, key === "reroll" ? 5 : 10);
     for (const key of Object.keys(records)) fresh.records[key] = valid(raw.records?.[key],0,Number.MAX_SAFE_INTEGER);
-    for (const [key,,,earned] of milestones) {
-      if (raw.achievements?.[key] === true || earned(fresh)) fresh.achievements[key] = true;
+    for (const ach of achievementCatalog()) {
+      if (raw.achievements?.[ach.id] === true || ach.check(fresh, null)) fresh.achievements[ach.id] = true;
     }
     return fresh;
   }
@@ -695,8 +710,9 @@
   function createRun(meta, difficulty = 0, rng = Math.random, hero = "knight", map = "forest", heat = 0) {
     if (!Object.hasOwn(HEROES, hero)) hero = "knight";
     const config = HEROES[hero];
+    const hu = meta.heroUpgrades?.[hero] ?? {};
     const location = Object.hasOwn(MAPS, map) ? MAPS[map] : MAPS.forest;
-    const maxHp = config.hp * (1 + meta.upgrades.maxHp * .05);
+    const maxHp = config.hp * (1 + (meta.upgrades.maxHp + (hu.maxHp ?? 0)) * .05);
     const clampedHeat = clamp(Math.round(heat || 0), 0, 5);
     const weather = pickWeather(location.id, difficulty, clampedHeat);
     return {
@@ -712,8 +728,11 @@
       xpBoost: meta.upgrades.xp * .03 + ((BIOME_MODS[location.id]?.xp ?? 1) - 1),
       goldBoost: meta.upgrades.gold * .05 + ((BIOME_MODS[location.id]?.gold ?? 1) - 1) + clampedHeat * .20,
       cdBoost: meta.upgrades.cooldown * .01, luck: meta.upgrades.luck * .05, endGold: 0,
-      player: { ...PASSIVE_DEFAULTS, ...location.spawn, radius: 13, hp: maxHp, maxHp, shield: 0, guard: 0, damage: meta.upgrades.damage * .03,
-        speed: meta.upgrades.speed * .02, haste: meta.upgrades.haste * .02, armor: config.armor + meta.upgrades.armor,
+      player: { ...PASSIVE_DEFAULTS, ...location.spawn, radius: 13, hp: maxHp, maxHp, shield: 0, guard: 0,
+        damage: (meta.upgrades.damage + (hu.damage ?? 0)) * .03,
+        speed: (meta.upgrades.speed + (hu.speed ?? 0)) * .02,
+        haste: (meta.upgrades.haste + (hu.haste ?? 0)) * .02,
+        armor: config.armor + meta.upgrades.armor + (hu.armor ?? 0),
         magnet: (hero === "archer" ? 122 : 96) * (1 + .05 * meta.upgrades.magnet), execute: 0, first_hit: 0 },
     };
   }
@@ -1330,7 +1349,7 @@
 
   const PANTHEON_COLORS = { Игнис: "#ff9141", Нерея: "#76caff", Терра: "#e4bd8b", Зефир: "#ddffe1", Фрост: "#8ceeff", Вольт: "#ffe466" };
   const PANTHEON_FLASH_DURATION = {
-    fireball: .42, ring: 1.15, ignis_meteor_shower_icon: .27, ignis_fire_blades_icon: .27,
+    fireball: .58, ring: 1.15, ignis_meteor_shower_icon: .27, ignis_fire_blades_icon: .27,
     ignis_phoenix_icon: .48, ignis_fire_trail_icon: .44, ignis_volcano_icon: .45, ignis_fire_breath_icon: .50,
     nerea_orbital_drops_icon: .30, nerea_healing_rain_icon: .49, terra_orbital_stones_icon: .30,
     terra_stone_hail_icon: .38, terra_shockwave_icon: .19, zephyr_orbital_feathers_icon: .30,
@@ -1981,14 +2000,38 @@
   }
 
   const records = { kills: "Убийства", level: "Уровень", damage: "Урон", gold: "Золото без удвоения" };
-  const milestones = [
-    ["first", "Первый шаг", "Завершить забег", m => m.runs >= 1],
-    ["hunter", "Охотник", "Победить 1 000 врагов суммарно", m => m.kills >= 1000],
-    ["winner", "Покоритель", "Победить в забеге", m => m.wins > 0],
-    ["horde", "Гроза орды", "Победить 1 000 врагов за забег", m => m.records.kills >= 1000],
-    ["steady", "Без второго шанса", "Победить без воскрешений", (_, r) => r?.won && r.revives === 0],
-    ["master", "Мастер", "Победить на сложности V", (_, r) => r?.won && r.difficulty === 4],
-  ];
+  function achievementPack() {
+    if (host.MythfallAchievements) return host.MythfallAchievements;
+    if (typeof require === "function") {
+      try { return require("./achievements-data.js"); } catch {}
+    }
+    return null;
+  }
+  function achievementCatalog() {
+    return achievementPack()?.CATALOG ?? [];
+  }
+  const milestones = achievementCatalog().map(a => [a.id, a.name, a.desc, a.check]);
+
+  function checkAchievements(meta, run = null) {
+    const earnedNow = [];
+    for (const ach of achievementCatalog()) {
+      if (meta.achievements[ach.id]) continue;
+      if (ach.check(meta, run)) {
+        meta.achievements[ach.id] = true;
+        earnedNow.push(ach);
+      }
+    }
+    if (earnedNow.length) {
+      for (const ach of achievementCatalog()) {
+        if (meta.achievements[ach.id]) continue;
+        if (ach.check(meta, run)) {
+          meta.achievements[ach.id] = true;
+          earnedNow.push(ach);
+        }
+      }
+    }
+    return earnedNow;
+  }
 
   // Persist the base reward on reaching the result, before the optional ad.
   function bank(run, meta) {
@@ -2001,6 +2044,11 @@
     const oldDifficulty = meta.difficulty;
     if (run.won) {
       meta.wins++;
+      meta.heroWins ??= {};
+      meta.heroWins[run.hero] = (meta.heroWins[run.hero] ?? 0) + 1;
+      meta.mapWins ??= {};
+      const mapId = run.location?.id ?? "forest";
+      meta.mapWins[mapId] = (meta.mapWins[mapId] ?? 0) + 1;
       if (run.difficulty === meta.difficulty) meta.difficulty = Math.min(STAGES.length - 1, meta.difficulty + 1);
     }
     run.openedStage = meta.difficulty > oldDifficulty ? STAGES[meta.difficulty].name : null;
@@ -2012,12 +2060,9 @@
       meta.records[key] = value;
       run.newRecords.push(key);
     }
-    run.badges = [];
-    for (const [key,name,,earned] of milestones) {
-      if (meta.achievements[key] || !earned(meta,run)) continue;
-      meta.achievements[key] = true;
-      run.badges.push(name);
-    }
+    const newlyEarned = checkAchievements(meta, run);
+    run.badges = newlyEarned.map(a => a.name);
+    run.newAchievements = newlyEarned;
     return true;
   }
 
@@ -2076,7 +2121,7 @@
     ACTIVE_TIME, ACTIVE_CD, ACTIVE_PRICES, META_PRICES,
     HEROES, godAffinity, AUTO, FOES, TIERS, RARITIES, PICKUP_DROPS, PASSIVES, MECHANICAL, PASSIVE_CATALOG, passiveValue, tiles,
     forestClearings, forestRoutes, forestLandmarks, waterTiles, canStand, tileCenter, flowFrom, profile, restore, createRun, rewardOptions, spawnEnemy,
-    takeCard, reroll, closeChest, activate, revive, finish, bank, claim, records, milestones, advance, pantheonOrbit, VOLLEY_ANGLES };
+    takeCard, reroll, closeChest, activate, revive, finish, bank, claim, records, milestones, checkAchievements, advance, pantheonOrbit, VOLLEY_ANGLES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else host.Mythfall = api;
 })(globalThis);

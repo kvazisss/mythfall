@@ -128,7 +128,7 @@
       section("passives", "Пассивки", game.PASSIVE_CATALOG.map(passive => ({
         title: passive.name, icon: passive.icon ?? passive.id,
         description: game.passiveValue(passive) + " " + passive.label,
-        meta: "Обычная · базовый эффект", facts: passive.ranged ? "Лучник, маг и друид" : "",
+        meta: "Обычная · базовый эффект", facts: passive.ranged ? "Лучник, маг, друид и некромант" : "",
       }))),
       section("pickups", "Предметы", pickups),
       section("synergies", "Сочетания", SYNERGIES.map(([title, icon, description, reference, links]) => ({

@@ -197,6 +197,7 @@
       playSfx("xp", { vol: 0.09, rate: 0.86 + xpCombo * 0.025, jitter: 0.02, minGap: 260 });
     },
     coin() { playSfx("coin", { vol: 0.20, minGap: 220, jitter: 0.04 }); },
+    spend() { playSfx("coin", { vol: 0.16, rate: 0.78, minGap: 140, jitter: 0.03, priority: true }); },
 
     swing(heavy = false) {
       if (heavy) playSfx("swing_heavy", { vol: 0.20, rate: 0.90, minGap: 300, jitter: 0.06 });
@@ -222,6 +223,10 @@
     boss()       { playSfx("active", { vol: 0.30, rate: 0.64, minGap: 800, jitter: 0.02, priority: true }); },
     victory()    { playSfx("chest",  { vol: 0.26, rate: 1.04, minGap: 300, jitter: 0, priority: true }); },
     defeat()     { playSfx("hurt",   { vol: 0.30, rate: 0.78, minGap: 300, jitter: 0, priority: true }); },
+    achievement(rare = false) {
+      playSfx("chest", { vol: rare ? 0.24 : 0.18, rate: rare ? 1.12 : 1.0, minGap: 350, jitter: 0, priority: true });
+      if (rare) setTimeout(() => playSfx("coin", { vol: 0.14, rate: 1.08, minGap: 140, jitter: 0, priority: true }), 150);
+    },
   };
 
   if (typeof document !== "undefined") {

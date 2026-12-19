@@ -394,21 +394,195 @@
     effects: {
       // ==================== 1. IGNIS (FIRE) ====================
       fireball(ctx, e, time, t) {
-        const r = e.radius, pop = easeOutCubic(t), burst = easeOutBack(Math.min(1, t * 2.3));
-        const fade = 1 - Math.pow(t, 1.9);
-        ctx.save();
-        ctx.globalAlpha *= fade;
-        // Expanding fiery shockwave ring
-        ctx.strokeStyle = fire.bright; ctx.lineWidth = 4 * (1 - t * .7);
-        oval(ctx, 0, 2, r * (.24 + .82 * pop), r * (.18 + .62 * pop)); ctx.stroke();
-        // High-detail explosive fireball burst spinning subtly
-        ctx.save();
-        ctx.rotate(t * .45);
-        const sz = r * (1.42 + .85 * burst);
-        drawVfx(ctx, "ignis", "fireball", -sz * .5, -sz * .52, sz, sz, .48);
-        ctx.restore();
-        sparkBurst(ctx, 10, r, t, fire.core, 28);
-        ctx.restore();
+        const r = e.radius;
+        const angle = e.facing ?? 0;
+
+        // Helper: animated spinning fireball sphere with swirling flame tongues
+        const drawSpinningOrb = (ox, oy, orbR, spin) => {
+          ctx.save();
+          ctx.translate(ox, oy);
+          // Outer fiery bloom
+          const bloom = ctx.createRadialGradient(0, 0, orbR * .2, 0, 0, orbR * 2.1);
+          bloom.addColorStop(0, "rgba(255, 236, 148, 0.92)");
+          bloom.addColorStop(.45, "rgba(255, 118, 24, 0.56)");
+          bloom.addColorStop(1, "rgba(220, 42, 12, 0)");
+          ctx.fillStyle = bloom;
+          ctx.beginPath(); ctx.arc(0, 0, orbR * 2.1, 0, circle); ctx.fill();
+
+          // 5 curved swirling flame tongues rotating rapidly around the orb
+          const tongues = 5;
+          for (let i = 0; i < tongues; i++) {
+            const a = spin + i * (circle / tongues);
+            const flick = .86 + .22 * Math.sin(time * 24 + i * 2.1);
+            ctx.save();
+            ctx.rotate(a);
+            ctx.beginPath();
+            ctx.moveTo(orbR * .15, -orbR * .58);
+            ctx.quadraticCurveTo(orbR * 1.15 * flick, -orbR * .95 * flick, orbR * 1.55 * flick, -orbR * .08);
+            ctx.quadraticCurveTo(orbR * .95 * flick, orbR * .38, orbR * .15, orbR * .42);
+            ctx.closePath();
+            ctx.fillStyle = i % 2 === 0 ? "#ff6814" : "#e83c10";
+            ctx.fill();
+            ctx.strokeStyle = "#4d1208";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+
+            // Inner golden flame rib
+            ctx.beginPath();
+            ctx.moveTo(orbR * .18, -orbR * .34);
+            ctx.quadraticCurveTo(orbR * .85 * flick, -orbR * .56 * flick, orbR * 1.12 * flick, -orbR * .05);
+            ctx.quadraticCurveTo(orbR * .65 * flick, orbR * .16, orbR * .18, orbR * .2);
+            ctx.closePath();
+            ctx.fillStyle = "#ffc43d";
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Molten core sphere with dark cartoon rim
+          const coreGrad = ctx.createRadialGradient(-orbR * .2, -orbR * .2, orbR * .08, 0, 0, orbR);
+          coreGrad.addColorStop(0, "#fffce0");
+          coreGrad.addColorStop(.45, "#ffd44d");
+          coreGrad.addColorStop(.82, "#ff6b1a");
+          coreGrad.addColorStop(1, "#b8240a");
+          ctx.fillStyle = coreGrad;
+          ctx.beginPath(); ctx.arc(0, 0, orbR, 0, circle); ctx.fill();
+          ctx.strokeStyle = "#4d1208";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // Internal counter-swirling white-hot arcs
+          ctx.strokeStyle = "rgba(255, 250, 210, 0.88)";
+          ctx.lineWidth = Math.max(1.5, orbR * .14);
+          ctx.lineCap = "round";
+          for (let i = 0; i < 3; i++) {
+            const a = spin * 1.4 + i * (circle / 3);
+            ctx.beginPath();
+            ctx.arc(0, 0, orbR * .56, a, a + 1.05);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+
+        // Phase 1 (t: 0 -> 0.36): Blazing spinning fireball streaks in from hero's direction to impact
+        if (t < .36) {
+          const fly = easeOutCubic(Math.min(1, t / .34));
+          const travel = r * 1.55 * (1 - fly);
+          const ox = -Math.cos(angle) * travel;
+          const oy = -Math.sin(angle) * travel * .76 - Math.sin(fly * Math.PI) * 14;
+          const orbR = Math.max(13, r * (.20 + .09 * fly));
+
+          ctx.save();
+          // Comet flame tail aligned behind the orb
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(angle);
+          const tailLen = orbR * (2.6 + (1 - fly) * 2.2);
+          const tailGrad = ctx.createLinearGradient(0, 0, -tailLen, 0);
+          tailGrad.addColorStop(0, "rgba(255, 232, 128, 0.92)");
+          tailGrad.addColorStop(.42, "rgba(255, 108, 22, 0.65)");
+          tailGrad.addColorStop(1, "rgba(200, 32, 10, 0)");
+          ctx.fillStyle = tailGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, -orbR * .78);
+          ctx.quadraticCurveTo(-tailLen * .5, -orbR * (.42 + .18 * Math.sin(time * 28)), -tailLen, 0);
+          ctx.quadraticCurveTo(-tailLen * .5, orbR * (.42 + .18 * Math.cos(time * 28)), 0, orbR * .78);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Ground shadow under flying orb
+          ctx.fillStyle = "rgba(30, 12, 6, 0.28)";
+          oval(ctx, ox, oy + 16, orbR * 1.1, orbR * .45);
+          ctx.fill();
+
+          drawSpinningOrb(ox, oy, orbR, time * 18 + t * 16);
+          ctx.restore();
+        }
+
+        // Phase 2 (t: 0.26 -> 1.0): Swirling explosive firestorm burst in ground perspective
+        if (t >= .26) {
+          const et = (t - .26) / .74;
+          const pop = easeOutCubic(et);
+          const burst = easeOutBack(Math.min(1, et * 2.2));
+          const fade = 1 - Math.pow(et, 1.85);
+          const swirl = et * 3.4 + time * 4.5;
+
+          ctx.save();
+          ctx.globalAlpha *= fade;
+
+          // Scorched glowing ember pool + expanding shockwave ring on ground
+          ctx.save();
+          ctx.scale(1, .74);
+          const scorch = ctx.createRadialGradient(0, 0, r * .1, 0, 0, r * (.35 + .72 * pop));
+          scorch.addColorStop(0, "rgba(255, 245, 185, 0.85)");
+          scorch.addColorStop(.38, "rgba(255, 130, 28, 0.56)");
+          scorch.addColorStop(.75, "rgba(186, 36, 12, 0.28)");
+          scorch.addColorStop(1, "rgba(120, 18, 6, 0)");
+          ctx.fillStyle = scorch;
+          ctx.beginPath(); ctx.arc(0, 0, r * (.35 + .72 * pop), 0, circle); ctx.fill();
+
+          ctx.strokeStyle = fire.bright;
+          ctx.lineWidth = Math.max(1.2, 4.8 * (1 - et * .75));
+          ctx.beginPath(); ctx.arc(0, 0, r * (.24 + .82 * pop), 0, circle); ctx.stroke();
+
+          // 7 swirling animated flame lobes spiraling outward around the blast center
+          const lobes = 7;
+          for (let i = 0; i < lobes; i++) {
+            const a = swirl + i * (circle / lobes);
+            const dist = r * (.18 + .58 * burst);
+            const lobeR = r * (.22 + .16 * Math.sin(et * Math.PI)) * (.85 + .22 * Math.sin(i * 2.3 + time * 16));
+            const lx = Math.cos(a) * dist, ly = Math.sin(a) * dist;
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(a + .55);
+            ctx.beginPath();
+            ctx.moveTo(-lobeR * .8, 0);
+            ctx.quadraticCurveTo(0, -lobeR * .95, lobeR * 1.15, -lobeR * .12);
+            ctx.quadraticCurveTo(lobeR * .3, lobeR * .65, -lobeR * .8, 0);
+            ctx.closePath();
+            ctx.fillStyle = i % 2 === 0 ? "#ff7b1c" : "#e83b12";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(74, 18, 8, 0.72)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-lobeR * .45, 0);
+            ctx.quadraticCurveTo(lobeR * .05, -lobeR * .52, lobeR * .68, -lobeR * .06);
+            ctx.quadraticCurveTo(lobeR * .15, lobeR * .32, -lobeR * .45, 0);
+            ctx.closePath();
+            ctx.fillStyle = "#ffe066";
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Rising smoke puffs on outer edge during dissipation
+          if (et > .28) {
+            const sm = (et - .28) / .72;
+            ctx.fillStyle = `rgba(56, 34, 28, ${(0.34 * (1 - sm)).toFixed(3)})`;
+            for (let i = 0; i < 6; i++) {
+              const a = i * (circle / 6) + et * .9;
+              const sd = r * (.42 + .52 * sm);
+              ctx.beginPath();
+              ctx.arc(Math.cos(a) * sd, Math.sin(a) * sd - sm * 18, r * (.14 + .12 * sm), 0, circle);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+
+          // White-hot detonation core flash fading out quickly
+          if (et < .35) {
+            const coreA = 1 - et / .35;
+            const cr = r * (.36 + .24 * et);
+            ctx.save();
+            ctx.globalAlpha *= coreA;
+            drawSpinningOrb(0, -4, cr * .62, swirl * 2.2);
+            ctx.restore();
+          }
+
+          sparkBurst(ctx, 12, r * 1.05, et, fire.core, 34);
+          ctx.restore();
+        }
       },
       ring(ctx, e, time, t) {
         const r = e.radius;
