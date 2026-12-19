@@ -480,24 +480,134 @@
     if (weatherId !== "clear") {
       ctx.save();
       if (weatherId === "storm") {
-        ctx.strokeStyle = "rgba(180, 224, 255, 0.36)";
-        ctx.lineWidth = 1.6;
-        const count = quality === "high" ? 55 : 28;
-        ctx.beginPath();
-        for (let i = 0; i < count; i++) {
-          const rx = ((i * 197 + time * 180) % (viewportW + 80)) - 40;
-          const ry = ((i * 131 + time * 680) % (viewportH + 80)) - 40;
-          ctx.moveTo(rx, ry);
-          ctx.lineTo(rx - 9, ry + 26);
+        // Periodic realistic double-strike lightning every ~7.5s
+        const boltPhase = time % 7.5;
+        let flashA = 0;
+        if (boltPhase < 0.09) flashA = Math.sin((boltPhase / 0.09) * Math.PI) * 0.42;
+        else if (boltPhase > 0.14 && boltPhase < 0.34) flashA = Math.sin(((boltPhase - 0.14) / 0.20) * Math.PI) * 0.28;
+        const lightningBoost = 1 + flashA * 2.2;
+
+        // 1. Storm cloud canopy shadow & cool wet atmospheric mist
+        const stormCanopy = ctx.createLinearGradient(0, 0, 0, viewportH);
+        stormCanopy.addColorStop(0, "rgba(12, 22, 42, 0.36)");
+        stormCanopy.addColorStop(0.28, "rgba(18, 34, 58, 0.08)");
+        stormCanopy.addColorStop(0.75, "rgba(22, 44, 70, 0.06)");
+        stormCanopy.addColorStop(1, "rgba(18, 36, 58, 0.22)");
+        ctx.fillStyle = stormCanopy;
+        ctx.fillRect(0, 0, viewportW, viewportH);
+
+        // 2. World-anchored raindrop splash ripples on the ground
+        const rippleCount = quality === "high" ? 30 : 14;
+        ctx.lineCap = "round";
+        for (let i = 0; i < rippleCount; i++) {
+          const cycle = (time * (2.2 + (i % 4) * 0.35) + i * 0.618) % 1;
+          const seed = Math.floor(time * (2.2 + (i % 4) * 0.35) + i * 0.618) * 17 + i * 97;
+          const wx = (((seed * 313) % 1600) + 1600) % 1600;
+          const wy = (((seed * 521) % 1200) + 1200) % 1200;
+          const sx = ((wx - (view.x * zoom) % 1600) + 1600) % 1600;
+          const sy = ((wy - (view.y * zoom) % 1200) + 1200) % 1200;
+          if (sx > viewportW + 20 || sy > viewportH + 20) continue;
+          const rr = 2 + cycle * 11;
+          const alpha = (1 - cycle) * (0.26 + flashA * 0.35);
+          ctx.strokeStyle = `rgba(185, 228, 255, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.25 * (1 - cycle * 0.5);
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, rr, rr * 0.42, 0, 0, TAU);
+          ctx.stroke();
+          if (cycle < 0.28) {
+            const pop = 1 - cycle / 0.28;
+            ctx.fillStyle = `rgba(220, 244, 255, ${(pop * 0.45).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy - pop * 4.5, 1.2, 0, TAU);
+            ctx.fill();
+          }
         }
-        ctx.stroke();
-        // Periodic dramatic lightning flash every ~7.5s
-        const boltPhase = (time % 7.5);
-        if (boltPhase < 0.16) {
-          const flashA = Math.sin((boltPhase / 0.16) * Math.PI) * 0.34;
+
+        // 3. Diagonal wind-driven mist sheets aligned strictly with rain velocity
+        const windAngleX = -0.26; // leans left as it falls down (vx / vy = -0.26)
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const mistCount = quality === "high" ? 6 : 3;
+        for (let m = 0; m < mistCount; m++) {
+          const mvY = 260 + m * 38;
+          const mvX = mvY * windAngleX;
+          const mx = ((((m * 317 + time * mvX) % (viewportW + 300)) + (viewportW + 300)) % (viewportW + 300)) - 150;
+          const my = ((((m * 223 + time * mvY) % (viewportH + 260)) + (viewportH + 260)) % (viewportH + 260)) - 130;
+          const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 150 + (m % 3) * 40);
+          mg.addColorStop(0, `rgba(145, 200, 245, ${(0.055 * lightningBoost).toFixed(3)})`);
+          mg.addColorStop(1, "rgba(145, 200, 245, 0)");
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(mx, my, 150 + (m % 3) * 40, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 4. Three parallax rain layers — drop streak vector strictly collinear with velocity (vx, vy)!
+        const layers = quality === "high"
+          ? [
+              { count: 54, vy: 620, len: 18, width: 1.0, alpha: 0.22, glow: false },
+              { count: 48, vy: 880, len: 28, width: 1.45, alpha: 0.38, glow: false },
+              { count: 22, vy: 1180, len: 42, width: 2.0, alpha: 0.50, glow: true },
+            ]
+          : [
+              { count: 26, vy: 760, len: 24, width: 1.25, alpha: 0.30, glow: false },
+              { count: 16, vy: 1050, len: 36, width: 1.75, alpha: 0.44, glow: true },
+            ];
+        const padX = 120, padY = 80;
+        const spanW = viewportW + padX * 2, spanH = viewportH + padY * 2;
+        for (let li = 0; li < layers.length; li++) {
+          const L = layers[li];
+          const vx = L.vy * windAngleX;
+          const norm = Math.hypot(vx, L.vy);
+          const dx = (vx / norm) * L.len;
+          const dy = (L.vy / norm) * L.len;
+          ctx.save();
+          if (L.glow) ctx.globalCompositeOperation = "screen";
+          ctx.lineWidth = L.width;
+          ctx.lineCap = "round";
+          const a = Math.min(0.88, L.alpha * lightningBoost);
+          ctx.strokeStyle = L.glow
+            ? `rgba(210, 240, 255, ${a.toFixed(3)})`
+            : `rgba(176, 220, 255, ${a.toFixed(3)})`;
+          ctx.beginPath();
+          for (let i = 0; i < L.count; i++) {
+            const speedJitter = 0.88 + ((i * 37 + li * 13) % 25) * 0.01;
+            const rawX = i * (193 + li * 41) + time * vx * speedJitter - view.x * zoom * (0.18 + li * 0.14);
+            const rawY = i * (137 + li * 29) + time * L.vy * speedJitter - view.y * zoom * (0.18 + li * 0.14);
+            const rx = (((rawX % spanW) + spanW) % spanW) - padX;
+            const ry = (((rawY % spanH) + spanH) % spanH) - padY;
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx + dx, ry + dy);
+          }
+          ctx.stroke();
+          // Crisp bright droplet tips on foreground layer
+          if (L.glow) {
+            ctx.fillStyle = `rgba(235, 250, 255, ${Math.min(0.95, a * 1.15).toFixed(3)})`;
+            for (let i = 0; i < L.count; i++) {
+              const speedJitter = 0.88 + ((i * 37 + li * 13) % 25) * 0.01;
+              const rawX = i * (193 + li * 41) + time * vx * speedJitter - view.x * zoom * (0.18 + li * 0.14);
+              const rawY = i * (137 + li * 29) + time * L.vy * speedJitter - view.y * zoom * (0.18 + li * 0.14);
+              const rx = (((rawX % spanW) + spanW) % spanW) - padX;
+              const ry = (((rawY % spanH) + spanH) % spanH) - padY;
+              ctx.fillRect(rx + dx - 0.9, ry + dy - 0.9, 1.8, 1.8);
+            }
+          }
+          ctx.restore();
+        }
+
+        // 5. Overhead cloud lightning bloom & screen flash shader
+        if (flashA > 0.01) {
+          ctx.save();
           ctx.globalCompositeOperation = "screen";
-          ctx.fillStyle = `rgba(205, 232, 255, ${flashA.toFixed(3)})`;
+          const lx = viewportW * (0.28 + ((Math.floor(time / 7.5) * 37) % 44) * 0.01);
+          const boltGlow = ctx.createRadialGradient(lx, 0, 10, lx, viewportH * 0.25, viewportW * 0.72);
+          boltGlow.addColorStop(0, `rgba(225, 244, 255, ${(flashA * 1.15).toFixed(3)})`);
+          boltGlow.addColorStop(0.45, `rgba(160, 212, 255, ${(flashA * 0.55).toFixed(3)})`);
+          boltGlow.addColorStop(1, "rgba(120, 180, 255, 0)");
+          ctx.fillStyle = boltGlow;
           ctx.fillRect(0, 0, viewportW, viewportH);
+          ctx.restore();
         }
       } else if (weatherId === "blizzard") {
         const count = quality === "high" ? 65 : 32;
@@ -576,16 +686,24 @@
 
   // ==================== GPU WEBGL GLSL AMBIENT SHADER FOR UI MENUS ====================
   let glState = null;
+  const shaderEpoch = typeof performance !== "undefined" ? performance.now() : 0;
   function mountMenuShader(container) {
     if (!container) return;
     let canvas = container.querySelector("canvas.ui-glsl-bg");
+    if (!canvas && glState?.canvas) {
+      canvas = glState.canvas;
+      container.insertBefore(canvas, container.firstChild);
+    }
     if (!canvas) {
       canvas = document.createElement("canvas");
       canvas.className = "ui-glsl-bg";
       canvas.setAttribute("aria-hidden", "true");
       container.insertBefore(canvas, container.firstChild);
     }
-    if (glState && glState.canvas === canvas) return;
+    if (glState && glState.canvas === canvas) {
+      if (!glState.raf && glState.draw) glState.raf = requestAnimationFrame(glState.draw);
+      return;
+    }
     if (glState?.raf) cancelAnimationFrame(glState.raf);
     glState = null;
 
@@ -701,8 +819,7 @@
 
     function draw(now) {
       if (!canvas.isConnected) {
-        window.removeEventListener("pointermove", onMove);
-        if (glState === state) glState = null;
+        state.raf = 0;
         return;
       }
       const w = Math.max(160, Math.round(canvas.clientWidth * 0.5));
@@ -715,12 +832,13 @@
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(prog);
-      gl.uniform1f(uTime, (now - state.start) * 0.001);
+      gl.uniform1f(uTime, (now - shaderEpoch) * 0.001);
       gl.uniform2f(uRes, w, h);
       gl.uniform2f(uMouse, state.mx, state.my);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       state.raf = requestAnimationFrame(draw);
     }
+    state.draw = draw;
     state.raf = requestAnimationFrame(draw);
   }
 

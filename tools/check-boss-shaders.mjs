@@ -11,7 +11,7 @@ const proc = spawn(chrome, [
   "--headless=new", "--window-size=1280,720",
   "--remote-debugging-port=" + port,
   "--user-data-dir=" + path.join(process.env.TEMP, "mf-boss-shader-qa"),
-  pathToFileURL(path.resolve("prototype/index.html")).href,
+  pathToFileURL(path.resolve("prototype/index.html")).href + "?sandbox=1",
 ], { stdio: "ignore" });
 
 let wsUrl;

@@ -1,13 +1,13 @@
 (function () {
   const game = globalThis.Mythfall;
   const dt = 1 / 60;
-  const limit = 390;
+  // Allow the boss fight on all five difficulties.
   const options = [{ x: 0, y: 0 }, ...Array.from({ length: 16 }, (_, index) => {
     const angle = index * Math.PI / 8;
     return { x: Math.cos(angle), y: Math.sin(angle) };
   })];
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const gaps = { knight: 77, archer: 235, mage: 175, druid: 184 };
+  const gaps = { knight: 77, archer: 235, mage: 175, druid: 184, berserker: 76, assassin: 80, necromancer: 195 };
   const priority = { damage: 76, speed: 67, maxHp: 62, haste: 67, armor: 53, execute: 57, magnet: 43 };
   const viewOf = (p) => {
     const canvas = document.getElementById("field");
@@ -52,7 +52,7 @@
     for (const dir of options) {
       const mid = { x: p.x + dir.x * 32, y: p.y + dir.y * 32 };
       const end = { x: p.x + dir.x * 68, y: p.y + dir.y * 68 };
-      if (!game.canStand(mid.x, mid.y, p.radius + 3) || !game.canStand(end.x, end.y, p.radius + 3)) continue;
+      if (!game.canStand(mid.x, mid.y, p.radius + 3, run.location.tiles) || !game.canStand(end.x, end.y, p.radius + 3, run.location.tiles)) continue;
       let score = (dir.x * last.x + dir.y * last.y) * 4;
       if (goal) {
         const preferred = chest ? 0 : gaps[run.hero];
@@ -84,6 +84,7 @@
   }
 
   globalThis.runBalancePlaytest = (run) => {
+    const limit = run.stage.time + 90;
     const hero = game.HEROES[run.hero];
     const totals = { activeUses: 0, incoming: 0, revives: 0, summonSeconds: 0, meleeSeconds: 0 };
     let controls = options[0], view = viewOf(run.player);

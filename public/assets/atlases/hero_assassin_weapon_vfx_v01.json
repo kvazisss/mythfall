@@ -1,0 +1,87 @@
+{
+    "schemaVersion":  1,
+    "id":  "hero_assassin_weapon_vfx_v01",
+    "assetId":  "hero_assassin_weapon_vfx",
+    "image":  "hero_assassin_weapon_vfx_v01.png",
+    "frameWidth":  256,
+    "frameHeight":  256,
+    "columns":  6,
+    "rows":  1,
+    "padding":  2,
+    "stride":  260,
+    "frameCount":  6,
+    "imageWidth":  1560,
+    "imageHeight":  260,
+    "pivot":  {
+                  "x":  128,
+                  "y":  128
+              },
+    "clips":  {
+                  "slash_e":  {
+                                  "name":  "slash",
+                                  "direction":  "E",
+                                  "fps":  18,
+                                  "loop":  false,
+                                  "frames":  [
+                                                 0,
+                                                 1,
+                                                 2,
+                                                 3,
+                                                 4,
+                                                 5
+                                             ],
+                                  "events":  [
+                                                 {
+                                                     "offset":  2,
+                                                     "frame":  2,
+                                                     "event":  "release"
+                                                 }
+                                             ]
+                              }
+              },
+    "frames":  [
+                   {
+                       "index":  0,
+                       "x":  2,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  1,
+                       "x":  262,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  2,
+                       "x":  522,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  3,
+                       "x":  782,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  4,
+                       "x":  1042,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  5,
+                       "x":  1302,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   }
+               ],
+    "derivedFrom":  "public/assets/atlases/hero_knight_weapon_vfx_v01.png"
+}

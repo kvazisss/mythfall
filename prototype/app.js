@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_VERSION = "0.03";
+  const APP_VERSION = "0.0.4";
   const game = globalThis.Mythfall;
   const visuals = globalThis.MythfallVisuals;
   const shaders = globalThis.MythfallShaders;
@@ -14,19 +14,41 @@
     for(const key of ["numbers","shake","reduced"]) if(typeof saved?.[key]==="boolean") graphics[key]=saved[key];
   } catch { /* Defaults also work with disabled browser storage. */ }
 
+  function volumeSliderHtml(key, title, pct) {
+    const stops = [0, 25, 50, 75, 100];
+    return '<div class="audio-slider-box">' +
+      '<div class="audio-slider-head"><span>' + title + '</span><strong data-audio-val="' + key + '">' + pct + '%</strong></div>' +
+      '<input class="audio-range" type="range" min="0" max="100" step="25" data-audio="' + key + '" value="' + pct + '">' +
+      '<div class="audio-ticks">' + stops.map(s =>
+        '<button type="button" class="audio-tick' + (pct === s ? ' active' : '') + '" data-action="audio-step" data-value="' + key + ':' + s + '">' + s + '%</button>'
+      ).join("") + '</div></div>';
+  }
   function graphicsSettings() {
+    const audio = globalThis.MythfallAudio;
     const presets=[["low","Низкое"],["medium","Среднее"],["high","Высокое"]];
     const checks=[["numbers","Числа урона и лечения"],["shake","Тряска при сильных ударах"],["reduced","Ослабить эффекты"]];
-    return '<details class="graphics"><summary>Графика и эффекты</summary><label>Качество <select data-graphic="quality">'+
+    const sfxPct = audio ? Math.round(audio.settings.sfxVolume * 4) * 25 : 75;
+    const musPct = audio ? Math.round(audio.settings.musicVolume * 4) * 25 : 50;
+    const audioHtml = audio ? '<div class="p-slots-title">Звук и музыка</div>' +
+      '<label><input type="checkbox" data-audio="enabled" ' + (audio.settings.enabled ? 'checked' : '') + '><span>Звук в игре</span></label>' +
+      volumeSliderHtml("volume", "Громкость эффектов", sfxPct) +
+      '<label><input type="checkbox" data-audio="musicEnabled" ' + (audio.settings.musicEnabled ? 'checked' : '') + '><span>Средневековая музыка</span></label>' +
+      volumeSliderHtml("musicVolume", "Громкость музыки", musPct) : "";
+    return '<div class="graphics">' + audioHtml + '<div class="p-slots-title">Графика и эффекты</div><label><span>Качество графики</span><select data-graphic="quality">'+
       presets.map(([id,name])=>'<option value="'+id+'" '+(graphics.quality===id?'selected':'')+'>'+name+'</option>').join("")+
-      '</select></label>'+checks.map(([id,name])=>'<label><input type="checkbox" data-graphic="'+id+'" '+(graphics[id]?'checked':'')+'> '+name+'</label>').join("")+'</details>';
+      '</select></label>'+checks.map(([id,name])=>'<label><input type="checkbox" data-graphic="'+id+'" '+(graphics[id]?'checked':'')+'><span>'+name+'</span></label>').join("")+'</div>';
   }
   const atlas = globalThis.MythfallIconAtlas;
   const uiArt = globalThis.MythfallUiArt;
-  const uiAtlases = new Map((uiArt?.atlases ?? []).flatMap(sheet =>
-    Object.keys(sheet.frames).map(id => [id, sheet])));
+  const menuIcons = globalThis.MythfallMenuIcons;
+  const uiAtlases = new Map([
+    ...(uiArt?.atlases ?? []).flatMap(sheet => Object.keys(sheet.frames).map(id => [id, sheet])),
+    ...Object.keys(menuIcons?.frames ?? {}).map(id => [id, menuIcons]),
+  ]);
+  const menuIconsImage = new Image();
+  if (menuIcons) menuIconsImage.src = "../public/assets/" + (menuIcons.folder ?? "icons") + "/" + menuIcons.image;
   const heroes = game.HEROES;
-  const gods = [["ignis", "Игнис"], ["nerea", "Нерея"], ["terra", "Терра"], ["zephyr", "Зефир"]];
+  const gods = [["ignis", "Игнис"], ["nerea", "Нерея"], ["terra", "Терра"], ["zephyr", "Зефир"], ["frost", "Фрост"], ["volt", "Вольт"]];
   const passiveIcons = Object.fromEntries(game.PASSIVE_CATALOG.map(item => [item.id, item.icon ?? item.id]));
   const iconImage = new Image();
   if (atlas) iconImage.src = "../public/assets/icons/" + atlas.image;
@@ -50,14 +72,19 @@
     maxHp: ["Здоровье", "+5% максимального HP"], damage: ["Урон", "+3% урона"],
     haste: ["Скорость атаки", "+2% скорости атаки"], speed: ["Движение", "+2% скорости движения"],
     luck: ["Удача", "+5% удачи"], xp: ["Опыт", "+3% XP"], armor: ["Броня", "+1 к броне"],
-    magnet: ["Сбор", "+5% радиуса сбора"], gold: ["Золото", "+5% золота"], cooldown: ["Перезарядка", "−1% CD активки"],
+    magnet: ["Сбор", "+5% радиуса сбора"], gold: ["Золото", "+5% золота"], cooldown: ["Перезарядка", "−1% перезарядки активки"],
     reroll: ["Реролл", "+1 обновление карточек за забег"],
   };
   const display = { width: 0, height: 0, scale: 1, ratio: 1 };
+  let cameraZoom = 1;
+  const TUTORIAL_STAGE1_ZOOM = 1.18;
+  function activeScale() { return display.scale * cameraZoom; }
+  // Dedicated QA entry. Its entire profile lives only in this page.
+  const stand = new URLSearchParams(location.search).get("sandbox") === "1";
   let storageAvailable = true;
   let meta;
   try {
-    meta = game.restore(JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null"));
+    meta = stand ? game.profile() : game.restore(JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null"));
   } catch {
     meta = game.profile();
     storageAvailable = false;
@@ -72,19 +99,26 @@
   let tutorial = null;
   const TUTORIAL_KEY = "mythfall.tutorial.v1";
   const isTutorialDone = () => { try { return localStorage.getItem(TUTORIAL_KEY) === "done"; } catch { return false; } };
-  const markTutorialDone = () => { try { localStorage.setItem(TUTORIAL_KEY, "done"); } catch {} };
-  const heroOrder = ["knight", "archer", "mage", "druid"];
+  const markTutorialDone = () => { if (stand) return; try { localStorage.setItem(TUTORIAL_KEY, "done"); } catch {} };
+  const heroOrder = ["knight", "archer", "mage", "druid", "berserker", "assassin", "necromancer"];
   const heroUnlocks = {
     knight: { check: () => true, text: "Открыт сразу" },
     archer: { check: m => m.kills >= 1000, text: "1 000 убийств" },
     mage: { check: m => m.wins >= 1, text: "Первая победа" },
     druid: { check: m => m.wins >= 3, text: "3 победы" },
+    berserker: { check: m => !!m.premiumHeroes?.berserker, text: "299 ₽ · Премиум", premium: true, price: "299 ₽" },
+    assassin: { check: m => !!m.premiumHeroes?.assassin, text: "299 ₽ · Премиум", premium: true, price: "299 ₽" },
+    necromancer: { check: m => !!m.premiumHeroes?.necromancer, text: "349 ₽ · Премиум", premium: true, price: "349 ₽" },
   };
+  const premiumGodStore = [
+    { id: "frost", name: "Фрост", title: "Лёд · 8 автоатак", price: "249 ₽" },
+    { id: "volt", name: "Вольт", title: "Молния · 8 автоатак", price: "249 ₽" },
+  ];
   const isHeroUnlocked = id => unlockAll || (heroUnlocks[id]?.check(meta) ?? true);
   const locationMeta = {
-    forest: { cover: "../references/approved_forest_map.png", boss: "Древний энт", desc: "Босс: Древний энт" },
-    fire: { cover: "../assets/source/biomes/fire/fire_concept_map_v01.png", boss: "Огненный титан", desc: "Босс: Огненный титан" },
-    sky: { cover: "../assets/source/biomes/sky/sky_concept_map_v01.png", boss: "Древний энт", desc: "Босс: Древний энт · бонусная арена" },
+    forest: { cover: "../public/assets/maps/cover_forest_v01.jpg", boss: "Древний энт", desc: "Босс: Древний энт" },
+    fire: { cover: "../public/assets/maps/cover_fire_v01.jpg", boss: "Древний энт", desc: "Босс: Древний энт" },
+    sky: { cover: "../public/assets/maps/cover_sky_v01.jpg", boss: "Древний энт", desc: "Босс: Древний энт · бонусная арена" },
   };
   let difficulty = meta.difficulty;
   let selectedHeat = 0;
@@ -99,6 +133,7 @@
   const activeLevel = () => selectedHero === "knight" ? meta.active : meta.heroActive[selectedHero];
 
   function save() {
+    if (stand) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(meta));
       storageAvailable = true;
@@ -119,7 +154,8 @@
     const y = sheet.height === frame.height ? 0 : 100 * frame.y / (sheet.height - frame.height);
     const size = (100 * sheet.width / frame.width) + "% " + (100 * sheet.height / frame.height) + "%";
     const path = "../public/assets/" + (sheet.folder ?? "icons") + "/" + sheet.image;
-    return '<i class="' + className + '" aria-hidden="true" data-icon="' + displayId + '"' +
+    const cls = sheet.pixelated ? className + " px32" : className;
+    return '<i class="' + cls + '" aria-hidden="true" data-icon="' + displayId + '"' +
       (title ? ' title="' + title + '"' : "") + ' style="background-image:url(' + path +
       ');background-size:' + size + ';background-position:' + x + "% " + y + '%"></i>';
   }
@@ -128,11 +164,32 @@
     return art(id, "ui-icon", title);
   }
 
-  function godBadge(item) {
+  function affinityMeta(aff) {
+    if (aff >= 1.3) return { cls: "mega", label: "★★ +35%" };
+    if (aff > 1) return { cls: "good", label: "★ +15%" };
+    if (aff <= .65) return { cls: "worst", label: "▼▼ −40%" };
+    if (aff < 1) return { cls: "bad", label: "▼ −20%" };
+    return null;
+  }
+  function pantheonAffinityHtml(hero, compact = false) {
+    const rows = [
+      { cls: "mega",  icon: "★★", name: hero.megaGod,  val: "+35%", tip: "Мегабонус: +35% к урону способностей этого бога" },
+      { cls: "good",  icon: "★",  name: hero.goodGod,  val: "+15%", tip: "Бонус: +15% к урону способностей этого бога" },
+      { cls: "bad",   icon: "▼",  name: hero.badGod,   val: "−20%", tip: "Слабый отклик: −20% к урону способностей этого бога" },
+      { cls: "worst", icon: "▼▼", name: hero.worstGod, val: "−40%", tip: "Сильный штраф: −40% к урону способностей этого бога" },
+    ];
+    return '<div class="d-affinity' + (compact ? " compact" : "") + '">' + rows.map(r =>
+      '<span class="aff-pill ' + r.cls + '" title="' + r.tip + '">' + r.icon + " " + r.name + " " + r.val + "</span>"
+    ).join("") + "</div>";
+  }
+  function godBadge(item, heroId) {
     const name = game.AUTO.find(attack => attack.id === item.id)?.god;
     const god = gods.find(([, title]) => title === name);
-    return god ? '<span class="god-badge">' + art("god_" + god[0] + "_portrait", "ui-portrait") +
-      icon("god_" + god[0] + "_emblem") + god[1] + "</span>" : "";
+    if (!god) return "";
+    const meta = heroId && game.godAffinity ? affinityMeta(game.godAffinity(heroId, name)) : null;
+    const tag = meta ? '<span class="aff-tag ' + meta.cls + '">' + meta.label + "</span>" : "";
+    return '<span class="god-badge">' + art("god_" + god[0] + "_portrait", "ui-portrait") +
+      icon("god_" + god[0] + "_emblem") + god[1] + tag + "</span>";
   }
 
   function rewardDetail(item) {
@@ -144,6 +201,14 @@
   }
 
   function hudIcon(id, x, y, size) {
+    const pxFrame = menuIcons?.frames[id];
+    if (pxFrame && menuIconsImage.complete && menuIconsImage.naturalWidth) {
+      const prev = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(menuIconsImage, pxFrame.x, pxFrame.y, pxFrame.width, pxFrame.height, Math.round(x), Math.round(y), size, size);
+      ctx.imageSmoothingEnabled = prev;
+      return;
+    }
     const frame = atlas?.frames[id];
     if (frame && iconImage.complete && iconImage.naturalWidth) {
       ctx.drawImage(iconImage, frame.x, frame.y, frame.width, frame.height, x, y, size, size);
@@ -164,48 +229,122 @@
     return '<div class="actions">' + buttons.join("") + "</div>";
   }
 
-  function statLines(entries) {
-    return "<dl>" + entries.map(([name, value]) => "<dt>" + name + "</dt><dd>" + value + "</dd>").join("") + "</dl>";
+  const SCROLL_SELECTORS = [".p-body", ".sandbox", ".meta-cards", ".codex-results"];
+  function captureScrolls(sameScreen) {
+    if (!sameScreen) return null;
+    return {
+      nodes: SCROLL_SELECTORS.map(sel => [sel, panel.querySelector(sel)?.scrollTop ?? 0]),
+      overlay: overlay.scrollTop,
+    };
+  }
+  function restoreScrolls(saved) {
+    if (!saved) return;
+    for (const [sel, top] of saved.nodes) {
+      if (!top) continue;
+      const el = panel.querySelector(sel);
+      if (el) el.scrollTop = top;
+    }
+    if (saved.overlay) overlay.scrollTop = saved.overlay;
   }
 
   function costOf(key) {
     return game.META_PRICES[meta.upgrades[key]];
   }
 
+  const number = new Intl.NumberFormat("ru-RU");
+  function saveOutcome() {
+    if (run?.phase !== "result" || run.banked) return;
+    const locked = heroOrder.filter(id => !isHeroUnlocked(id));
+    game.bank(run,meta);
+    run.unlocks = locked.filter(isHeroUnlocked).map(id => heroes[id].name);
+    if (run.openedStage) run.unlocks.push(run.openedStage);
+    save();
+  }
+
+  function recordScreen() {
+    const rows = game.milestones.map(([id,name,goal]) =>
+      '<li class="' + (meta.achievements[id] ? "earned" : "") + '"><b>' +
+      (meta.achievements[id] ? "✓ " : "◇ ") + name + '</b><span>' + goal + '</span></li>').join("");
+    return '<h1>Личные рекорды</h1><div class="result-grid">' +
+      Object.entries(game.records).map(([id,label]) => '<div class="res-tile"><b>' +
+        number.format(meta.records[id]) + '</b><span>' + label + '</span></div>').join("") +
+      '</div><h2>Достижения · ' + Object.keys(meta.achievements).length + ' / ' + game.milestones.length +
+      '</h2><ul class="milestones">' + rows + '</ul>' + actions(button("menu","Главное меню"));
+  }
+
+  function runReport() {
+    const sources = Object.entries(run.totals).sort((a,b)=>b[1]-a[1]);
+    const total = sources.reduce((sum,[,n])=>sum+n,0);
+    const lines = sources.map(([name,n])=>{
+      const share = Math.round(100*n/(total || 1));
+      return '<div class="damage-row"><span>' + name + '</span><meter min="0" max="100" value="' +
+        share + '"></meter><b>' + number.format(Math.round(n)) + ' · ' + share + '%</b></div>';
+    }).join("");
+    const notices = [
+      ["Открыто",run.unlocks],["Достижения",run.badges],
+      ["Новые рекорды",run.newRecords.map(key=>game.records[key])]
+    ].filter(([,items])=>items.length).map(([label,items])=>
+      '<p class="unlock-note"><b>' + label + '</b> · ' + items.join(" • ") + '</p>').join("");
+    return '<div class="run-report">' + notices +
+      '<p>Урон <b>' + number.format(Math.round(total)) + '</b> · Получено <b>' + number.format(run.incoming) +
+      '</b> · Криты <b>' + run.crits + ' / ' + run.hits + '</b> · Воскрешения <b>' + run.revives + '</b></p>' +
+      lines + '<p>' + (stand ? "Тестовый профиль · без сохранения" : storageAvailable ? "Золото зачислено" :
+        "Хранилище недоступно · награда сохранена только в этой вкладке") + '</p></div>';
+  }
+
   function renderOverlay(force = false) {
+    saveOutcome();
     const inDeathAnimation = deathAge !== null && deathAge < deathAnimationTime;
     const current = inDeathAnimation ? "playing" : ad ? "ad" : sandboxOpen ? "sandbox" : readingRunCodex ? "encyclopedia" : run?.phase ?? screen;
-    if (!force && rendered === current) return;
+    const sameScreen = rendered === current;
+    if (!force && sameScreen) return;
     rendered = current;
     overlay.hidden = current === "playing";
     overlay.classList.toggle("menu-backdrop", ["menu", "hero", "location"].includes(current));
+    if (globalThis.MythfallAudio) {
+      if (!run) globalThis.MythfallAudio.setMode("menu");
+      else if (current !== "playing") globalThis.MythfallAudio.setMode("silent");
+      else if (run.foes?.some(f => f.kind === "final")) globalThis.MythfallAudio.setMode("boss");
+      else globalThis.MythfallAudio.setMode("battle");
+    }
     if (overlay.hidden) return;
     panel.classList.toggle("full-screen", ["menu", "hero", "location"].includes(current));
     panel.classList.toggle("wide", ["meta", "encyclopedia", "sandbox"].includes(current));
+    panel.classList.toggle("meta-panel", current === "meta");
     panel.classList.toggle("pause-modal", current === "pause");
+    panel.classList.toggle("centered-modal", ["death", "chest", "result", "ad", "settings", "records"].includes(current));
+    panel.classList.toggle("settings-modal", current === "settings");
     panel.classList.toggle("reward-panel", current === "level");
     panel.classList.toggle("codex-panel", current === "encyclopedia" || current === "sandbox");
     panel.classList.toggle("mat-tome", current === "encyclopedia");
     panel.classList.toggle("mat-basalt", ["death", "result"].includes(current));
+    panel.classList.toggle("no-anim", sameScreen);
     panel.setAttribute("aria-live", current === "encyclopedia" || current === "sandbox" ? "off" : "polite");
     const hero = heroes[run?.hero ?? selectedHero];
     let html = "";
-    if (current === "menu") {
-      html = '<div class="stage-bg scrim-main"><div class="main-hero">' +
-        '<div><h1 class="logo-main">MYTHFALL</h1><div class="logo-rule"></div><div style="text-align:center;font-size:11px;letter-spacing:.18em;color:#e8d3ab99;margin-top:6px">v' + APP_VERSION + '</div></div>' +
+    if (current === "records") html = recordScreen();
+    else if (current === "menu") {
+      html = '<div class="stage-bg bg-artifact scrim-main"><div class="bg-fx" aria-hidden="true"></div>' +
+        '<div class="main-top-bar">' + (stand ? button("sandbox-start", "Тест-стенд", { ghost: true, noIcon: true }) : button("records", "Достижения", { ghost: true, noIcon: true })) + '</div>' +
+        '<div class="main-hero">' +
+        '<div><h1 class="logo-main">MYTHFALL</h1><div class="logo-rule"></div><div class="logo-ver">v' + APP_VERSION + '</div></div>' +
         '<div class="main-stack">' +
         button("flow-hero", "Играть", { primary: true, icon: "play" }) +
         '<div class="main-row2">' + button("meta", "Улучшения", { icon: "upgrades" }) +
         button("encyclopedia", "Кодекс", { icon: "chest" }) + "</div>" +
         '<div class="main-row-util">' +
-        button("tutorial-start", isTutorialDone() ? "Обучение" : "★ Обучение", { ghost: true, noIcon: true }) +
-        button("sandbox-start", "Тест-стенд", { ghost: true, noIcon: true }) + "</div>" +
+        button("settings", "Настройки", { ghost: true, noIcon: true }) +
+        button("tutorial-start", isTutorialDone() ? "Обучение" : "★ Обучение", { ghost: true, noIcon: true }) + "</div>" +
         "</div></div>" +
         '<footer class="main-footer"><div class="profile-bar">' +
         '<div class="p-stat" title="Золото">' + icon("gold") + meta.gold + '</div>' +
         '<div class="p-stat" title="Убийства">' + icon("kills") + meta.kills + '</div>' +
         '<div class="p-stat" title="Победы">' + icon("chest") + meta.wins + '</div>' +
         '</div></footer></div>';
+    } else if (current === "settings") {
+      html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">НАСТРОЙКИ</div></div>' +
+        '<div class="p-body rpg-scroll" style="text-align:left">' + graphicsSettings() + '</div>' +
+        actions(button("menu", "Готово", { primary: true, noIcon: true }));
     } else if (current === "hero") {
       const idx = heroOrder.indexOf(selectedHero);
       const unlockedCount = heroOrder.filter(isHeroUnlocked).length;
@@ -224,11 +363,11 @@
       }).join("");
       const lv = activeLevel();
       const actDesc = selectedHero === "knight"
-        ? game.ACTIVE_TIME[lv - 1] + " с · CD " + game.ACTIVE_CD[lv - 1] + " с"
-        : "CD " + hero.cd + " с";
-      html = '<div class="stage-bg scrim-center"><header class="flow-top">' +
+        ? game.ACTIVE_TIME[lv - 1] + " с · перезарядка " + game.ACTIVE_CD[lv - 1] + " с"
+        : "Перезарядка " + hero.cd + " с";
+      html = '<div class="stage-bg bg-sanctuary scrim-center"><div class="bg-fx" aria-hidden="true"></div><header class="flow-top">' +
         '<div class="stepper"><span class="step-dot done">1. Меню</span><span>→</span><span class="step-dot active">2. Герой</span><span>→</span><span class="step-dot">3. Локация</span></div>' +
-        '<div style="font-size:13px;color:var(--gold);font-weight:700">' + unlockedCount + ' / 4</div></header>' +
+        '<div style="font-size:13px;color:var(--gold);font-weight:700">' + unlockedCount + ' / ' + heroOrder.length + '</div></header>' +
         '<div class="carousel-stage"><div class="stage-title"><h1>Выбери героя</h1></div>' +
         '<div class="carousel-wheel"><button type="button" class="nav-arrow" data-action="hero-step" data-value="-1" aria-label="Предыдущий">‹</button>' +
         wheel + '<button type="button" class="nav-arrow" data-action="hero-step" data-value="1" aria-label="Следующий">›</button></div>' +
@@ -236,8 +375,13 @@
         '<div class="dossier-block">' + icon(hero.icon) + '<div><div class="d-kicker">Оружие</div><div class="d-name">' + hero.weapon + '</div></div></div>' +
         '<div class="dossier-block">' + icon(hero.activeIcon) + '<div><div class="d-kicker">Активка · ' + lv + '/10</div><div class="d-name">' + hero.active + '</div><div class="d-desc">' + actDesc + '</div></div></div>' +
         '<div class="dossier-block">' + icon("maxHp") + '<div><div class="d-kicker">Статы</div><div class="d-name">HP ' + hero.hp + ' · Броня ' + hero.armor + '</div><div class="d-desc">' + hero.passive + '</div></div></div>' +
+        '<div class="dossier-block dossier-pantheon"><div class="d-kicker">Отклик Пантеона</div>' + pantheonAffinityHtml(hero, false) + '</div>' +
         '</div><div class="flow-footer">' + button("menu", "← Назад", { ghost: true, noIcon: true }) +
-        button("flow-location", unlocked ? "Далее →" : "🔒 " + heroUnlocks[selectedHero].text, { primary: unlocked, disabled: !unlocked }) +
+        (unlocked
+          ? button("flow-location", "Далее →", { primary: true })
+          : heroUnlocks[selectedHero]?.premium
+            ? button("buy-hero", "★ Открыть (" + heroUnlocks[selectedHero].price + ")", { value: selectedHero, primary: true, noIcon: true })
+            : button("flow-location", "🔒 " + heroUnlocks[selectedHero].text, { disabled: true })) +
         "</div></div></div>";
     } else if (current === "location") {
       const lm = locationMeta[selectedLocation] ?? locationMeta.forest;
@@ -253,15 +397,15 @@
         return '<button type="button" class="diff-card' + (index === difficulty ? " selected" : "") +
           '" data-action="pick-difficulty" data-value="' + index + '"' + (locked ? " disabled" : "") + '>' +
           '<div><div class="dc-title">' + (locked ? "🔒 " : "") + stage.name + '</div><div class="dc-sub">' +
-          (locked ? "Пройди прошлую" : clock(stage.time) + " · ×" + stage.hpMult.toFixed(1) + " HP · " + stage.minis + " босса" + wTag) +
+          (locked ? "Пройди прошлую" : clock(stage.time) + " · ×" + stage.hpMult.toFixed(1) + " HP · " + stage.minis + (stage.minis < 5 ? " мини-босса" : " мини-боссов") + wTag) +
           '</div></div><div class="dc-gold">×' + stage.gold + " зол.</div></button>";
       }).join("");
       const activeWeather = game.pickWeather(selectedLocation, difficulty, selectedHeat);
-      const heatHtml = '<div class="heat-box"><div class="heat-head"><span>Накал: <strong>+' + (selectedHeat * 20) + '%</strong> врагов / золота</span>' +
+      const heatHtml = '<div class="heat-box"><div class="heat-head"><span>Накал · HP и золото <strong>+' + (selectedHeat * 20) + '%</strong> · Урон врагов +' + (selectedHeat * 16) + '%</span>' +
         '<span class="weather-pill">' + activeWeather.icon + ' ' + activeWeather.name + '</span></div>' +
         '<input type="range" min="0" max="5" step="1" value="' + selectedHeat + '" data-heat-slider aria-label="Накал сложности">' +
         '<div class="heat-desc">' + activeWeather.desc + '</div></div>';
-      html = '<div class="stage-bg scrim-center"><header class="flow-top">' +
+      html = '<div class="stage-bg bg-realms scrim-center"><div class="bg-fx" aria-hidden="true"></div><header class="flow-top">' +
         '<div class="stepper"><span class="step-dot done">1. Меню</span><span>→</span><span class="step-dot done">2. ' + hero.name + '</span><span>→</span><span class="step-dot active">3. Локация</span></div>' +
         '</header>' +
         '<div class="loc-stage"><div class="loc-main-grid"><div>' +
@@ -273,33 +417,41 @@
         '<div class="flow-footer">' + button("flow-hero", "← Назад", { ghost: true, noIcon: true }) +
         button("start", "В бой", { primary: true, icon: "play" }) + "</div></div></div>";
     } else if (current === "sandbox" && run) {
-      const gods = ["Игнис", "Нерея", "Терра", "Зефир"];
-      const autoGroups = gods.map(god => {
+      const sbGods = ["Игнис", "Нерея", "Терра", "Зефир", "Фрост", "Вольт"];
+      const autoGroups = sbGods.map(god => {
         const list = game.AUTO.filter(a => a.god === god).map(a => {
           const lv = run.auto[a.id]?.level ?? 0;
           return button("sb-auto", a.name + (lv ? " · ур. " + lv : ""), { value: a.id, icon: a.id, primary: lv > 0 });
         }).join("");
-        return '<div class="sb-group"><h3>' + god + '</h3><div class="sb-grid">' + list + "</div></div>";
+        const tag = (god === "Фрост" || god === "Вольт") ? " ★ Премиум" : "";
+        return '<div class="sb-group"><h3>' + god + tag + '</h3><div class="sb-grid">' + list + "</div></div>";
       }).join("");
       const heroBtns = Object.entries(heroes).map(([id, h]) =>
-        button("sb-hero", h.name, { value: id, primary: run.hero === id })).join("");
+        button("sb-hero", (h.premium ? "★ " : "") + h.name, { value: id, primary: run.hero === id })).join("");
       const mapBtns = Object.values(game.MAPS).map(m =>
         button("sb-map", m.name, { value: m.id, primary: run.location.id === m.id })).join("");
       const weatherBtns = Object.values(game.WEATHERS).map(w =>
         button("sb-weather", w.icon + " " + w.name, { value: w.id, primary: run.weather?.id === w.id })).join("");
-      html = '<div class="sandbox"><header class="codex-title"><h1>Тест-стенд</h1>' +
+      const waveBtns = [1, 2, 3, 4, 5].map(w =>
+        button("sb-wave", "Волна " + w, { value: String(w), primary: run.wave === w, noIcon: true })).join("");
+      const heatBtns = [0, 1, 2, 3, 4, 5].map(h =>
+        button("sb-heat", "Накал " + h, { value: String(h), primary: (run.heat ?? 0) === h, noIcon: true })).join("");
+      html = '<div class="sandbox"><header class="codex-title"><h1>Тест-стенд · v' + APP_VERSION + '</h1>' +
         actions(button("sb-resume", "В бой (F2)", { primary: true }), button("sb-clear-auto", "Очистить атаки"), button("menu", "В меню")) +
         "</header>" +
-        '<p>Герой: <strong>' + hero.name + '</strong> · Локация: <strong>' + run.location.name +
-        '</strong> · Оружие ур. ' + run.weapon + ' · Автоатак: ' + Object.keys(run.auto).length + '</p>' +
-        '<div class="sb-section"><h3>Герой и награды</h3><div class="sb-row">' +
+        '<p class="sb-summary">Герой: <strong>' + hero.name + '</strong> · Локация: <strong>' + run.location.name +
+        '</strong> · Волна ' + run.wave + '/5 · Накал ' + (run.heat ?? 0) + ' · Оружие ур. ' + run.weapon + ' · Автоатак: ' + Object.keys(run.auto).length + '</p>' +
+        '<div class="sb-section"><h3>Герой, премиум и награды</h3><div class="sb-row">' +
         button("sb-godmode", sandboxGodMode ? "Бессмертие: ВКЛ" : "Бессмертие: ВЫКЛ", { primary: sandboxGodMode }) +
         button("sb-level", "+1 уровень (карточки)", { icon: "xp" }) +
-        button("sb-heal", "Полное HP + Щит + CD 0", { icon: "pickup_heart" }) +
+        button("sb-heal", "Полное HP + Щит + Сброс перезарядки", { icon: "pickup_heart" }) +
+        button("sb-hit-self", "Тест урона (-25 HP)", { icon: "kills" }) +
+        button("sb-skeletons", "Призвать 15 скелетов", { icon: "hero_necromancer_active_icon" }) +
         button("sb-weapon", "Оружие +1 ур.", { icon: hero.icon }) +
         button("sb-auto-up", "+1 ур. всем атакам", { icon: "upgrades" }) +
         button("sb-gold", "+5 000 золота", { icon: "gold" }) +
-        button("sb-unlock-all", unlockAll ? "Все герои/сложн.: ВКЛ" : "Открыть всех героев", { primary: unlockAll }) +
+        button("sb-unlock-all", unlockAll ? "Все герои/сложн.: ВКЛ" : "Открыть всех + премиум", { primary: unlockAll }) +
+        button("tutorial-start", "Тест обучения (5 шагов)", { noIcon: true }) +
         "</div></div>" +
         '<div class="sb-section"><h3>Спавн на арене</h3><div class="sb-row">' +
         button("sb-horde", "Орда (18 врагов)", { icon: "kills" }) +
@@ -313,8 +465,8 @@
         button("sb-chest", "Финал-сундук", { value: "final", icon: "pickup_chest_final" }) +
         button("sb-clear-foes", "Очистить врагов", { icon: "cancel" }) +
         "</div></div>" +
-        '<div class="sb-section"><h3>Сменить героя / локацию / погоду</h3><div class="sb-row">' + heroBtns + '</div><div class="sb-row">' + mapBtns + '</div><div class="sb-row">' + weatherBtns + "</div></div>" +
-        '<div class="sb-section"><h3>Все 32 автоатаки Пантеона (клик — добавить / +1 ур.)</h3>' + autoGroups + "</div></div>";
+        '<div class="sb-section"><h3>Герои (7) · Локации · Погода · Волны · Накал</h3><div class="sb-row">' + heroBtns + '</div><div class="sb-row">' + mapBtns + '</div><div class="sb-row">' + weatherBtns + '</div><div class="sb-row">' + waveBtns + '</div><div class="sb-row">' + heatBtns + "</div></div>" +
+        '<div class="sb-section"><h3>Все 48 автоатак Пантеона (клик — добавить / +1 ур.)</h3>' + autoGroups + "</div></div>";
     } else if (current === "encyclopedia") {
       html = '<div class="codex"><header class="codex-title"><h1>Кодекс</h1>' +
         (readingRunCodex ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← В меню", { ghost: true, noIcon: true })) + '</header>' +
@@ -324,23 +476,38 @@
     } else if (current === "meta") {
       const level = activeLevel();
       const activePrice = game.ACTIVE_PRICES[level - 1];
-      const detail = selectedHero === "knight" ? game.ACTIVE_TIME[level - 1] + " с · CD " + game.ACTIVE_CD[level - 1] + " с" :
-        "CD " + hero.cd + " с";
-      html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">УЛУЧШЕНИЯ</div></div><p>' + icon("gold") + ' <strong style="color:var(--gold)">' + meta.gold + '</strong></p><div class="cards">' +
+      const detail = selectedHero === "knight" ? game.ACTIVE_TIME[level - 1] + " с · перезарядка " + game.ACTIVE_CD[level - 1] + " с" :
+        "Перезарядка " + hero.cd + " с";
+      const premiumGodCards = '<div class="premium-gods-row">' + premiumGodStore.map(g => {
+        const owned = !!meta.premiumGods?.[g.id];
+        return '<div class="p-god-card' + (owned ? " owned" : "") + '">' +
+          art("god_" + g.id + "_portrait", "ui-portrait") +
+          '<div><b>★ ' + g.name + '</b><span>' + g.title + '</span></div>' +
+          (owned ? '<span class="p-god-owned">Открыт</span>' : button("buy-god", g.price, { value: g.id, primary: true, noIcon: true })) +
+          '</div>';
+      }).join("") + '</div>';
+      html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">УЛУЧШЕНИЯ</div></div>' +
+        '<div class="meta-bar"><span class="meta-hero-tag">' + art("hero_" + selectedHero + "_portrait", "ui-portrait") + hero.name + '</span>' +
+        '<div class="p-metric">' + icon("gold") + '<div><b style="color:var(--gold)">' + meta.gold + '</b><span>Золото</span></div></div></div>' +
+        premiumGodCards +
+        '<div class="cards meta-cards">' +
         button("upgrade", hero.active + " · " + level + "/10<span>" + detail +
-          (activePrice ? " · " + activePrice + " зол." : "") + "</span>",
+          (activePrice ? " · " + activePrice + " зол." : " · Максимум") + "</span>",
         { value: "active", icon: hero.activeIcon, disabled: !activePrice || meta.gold < activePrice }) +
         Object.entries(upgrades).map(([id, [label, detail]]) => {
           const limit = id === "reroll" ? 5 : 10;
           const level = meta.upgrades[id];
           const canBuy = level < limit;
           return button("upgrade", label + " · " + level + "/" + limit + "<span>" + detail +
-            (canBuy ? " · " + costOf(id) + " зол." : "") + "</span>",
+            (canBuy ? " · " + costOf(id) + " зол." : " · Максимум") + "</span>",
           { value: id, icon: id === "reroll" ? "reroll_meta" : id, disabled: !canBuy || meta.gold < costOf(id) });
         }).join("") + "</div>" + actions(button("menu", "← Назад", { ghost: true, noIcon: true }));
     } else if (current === "level") {
       const tierMap = { Обычная: "r-t1", Необычная: "r-t2", Редкая: "r-t3", Эпическая: "r-t4", Легендарная: "r-t5", Мифическая: "r-t6", Божественная: "r-t7" };
-      html = '<div class="level-head"><div class="kicker">Уровень ' + run.level + '</div><h1>Выбери награду</h1></div>' +
+      const tutHint = tutorial
+        ? '<p class="modal-sub tutorial-note">Обучение: выбери одну из 3 карточек — силы богов Пантеона атакуют сами, пассивки усиливают героя.</p>'
+        : "";
+      html = '<div class="level-head"><div class="kicker">Уровень ' + run.level + '</div><h1>Выбери награду</h1>' + tutHint + '</div>' +
         '<div class="cards">' + run.cards.map((item, index) => {
           const godName = game.AUTO.find(a => a.id === item.id)?.god;
           const tierLabel = item.tier ? item.tier : !godName ? "Оружие" : "Автоатака";
@@ -349,7 +516,7 @@
             '<span class="card-key">' + (index + 1) + '</span>' +
             '<span class="card-tier">' + tierLabel + "</span>" +
             icon(passiveIcons[item.id] ?? item.id) +
-            '<span class="button-label"><strong>' + item.name + "</strong>" + godBadge(item) +
+            '<span class="button-label"><strong>' + item.name + "</strong>" + godBadge(item, run.hero) +
             '<span class="reward-detail">' + rewardDetail(item) + "</span></span></button>";
         }).join("") + "</div>" +
         actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }),
@@ -360,15 +527,19 @@
       if (pauseTab === "build") {
         const slots = Array.from({ length: 6 }, (_, i) => {
           const entry = autoEntries[i];
-          if (!entry) return '<div class="p-slot empty">—</div>';
+          if (!entry) {
+            return '<div class="p-slot empty"><div class="p-slot-socket" aria-hidden="true">+</div><div><b>Слот ' + (i + 1) + '</b><span>Свободно</span></div></div>';
+          }
           const [id, state] = entry;
           const info = game.AUTO.find(a => a.id === id);
-          return '<div class="p-slot">' + icon(id) + '<div><b>' + info.name + "</b><span>" + info.god + " · " + state.level + "</span></div></div>";
+          const am = game.godAffinity ? affinityMeta(game.godAffinity(run.hero, info.god)) : null;
+          const affMark = am ? ' <em class="aff-inline ' + am.cls + '">' + am.label + "</em>" : "";
+          return '<div class="p-slot">' + icon(id) + '<div><b>' + info.name + "</b><span>" + info.god + affMark + " · ур. " + state.level + "</span></div></div>";
         }).join("");
         tabHtml = '<div class="p-gear-row">' +
           '<div class="p-gear">' + icon(hero.icon) + '<div><b>' + hero.weapon + " · " + run.weapon + '/10</b><span>Оружие</span></div></div>' +
-          '<div class="p-gear">' + icon(hero.activeIcon) + '<div><b>' + hero.active + " · " + run.activeLevel + '/10</b><span>' + hero.passive + "</span></div></div></div>" +
-          '<div class="p-slots-title">Автоатаки <span>' + autoEntries.length + " / 6</span></div>" +
+          '<div class="p-gear">' + icon(hero.activeIcon) + '<div><b>' + hero.active + " · " + run.activeLevel + '/10</b><span>Пассивка · ' + hero.passive + "</span></div></div></div>" +
+          '<div class="p-slots-title">Автоатаки Пантеона <span>' + autoEntries.length + " / 6</span></div>" +
           '<div class="p-slots">' + slots + "</div>";
       } else if (pauseTab === "stats") {
         const passiveChips = Object.entries(run.passives).map(([id, item]) =>
@@ -385,62 +556,96 @@
         const topDmg = totals[0]?.[1] || 1;
         const dmgRows = totals.slice(0, 6).map(([name, val]) =>
           '<div class="dmg-row"><span>' + name + '</span><div class="dmg-bar-bg"><div class="dmg-bar" style="width:' + Math.round(val / topDmg * 100) + '%"></div></div><span class="dmg-val">' + Math.round(val) + "</span></div>").join("");
-        tabHtml = '<div class="p-slots-title">Пассивки <span>' + Object.keys(run.passives).length + "</span></div>" +
-          '<div class="passives-wrap">' + (passiveChips || '<span style="color:var(--text-3);font-size:13px">—</span>') + "</div>" +
-          '<div class="p-slots-title">Статы</div><div class="stats-grid">' + traitRows + "</div>" +
-          (dmgRows ? '<div class="p-slots-title">Урон</div><div class="dmg-list">' + dmgRows + "</div>" : "");
+        tabHtml = '<div class="p-slots-title">Отклик Пантеона</div>' +
+          pantheonAffinityHtml(hero, false) +
+          '<div class="p-slots-title">Пассивки <span>' + Object.keys(run.passives).length + "</span></div>" +
+          '<div class="passives-wrap">' + (passiveChips || '<div class="empty-note">Пассивки ещё не получены</div>') + "</div>" +
+          '<div class="p-slots-title">Характеристики</div><div class="stats-grid">' + traitRows + "</div>" +
+          '<div class="p-slots-title">Нанесённый урон</div>' +
+          (dmgRows ? '<div class="dmg-list">' + dmgRows + "</div>" : '<div class="empty-note">Урон появится после первых атак</div>');
       } else {
         tabHtml = graphicsSettings();
       }
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ПАУЗА</div></div><header class="p-head"><div class="p-hero">' + art("hero_" + run.hero + "_portrait", "ui-portrait") +
-        '<div><h1>' + hero.name + " · ур. " + run.level + "</h1><p>" + run.location.name + "</p></div></div>" +
-        '<div class="p-metrics"><div><b>' + clock(run.elapsed) + "</b><span>Время</span></div><div><b>" + run.kills +
-        "</b><span>Убийств</span></div><div><b>" + Math.floor(run.gold) + "</b><span>Золото</span></div></div></header>" +
+        '<div><h1>' + hero.name + " · ур. " + run.level + "</h1><p>" + run.location.name + '</p></div></div>' +
+        '<div class="p-metrics">' +
+        '<div class="p-metric">' + icon("menu_time") + '<div><b>' + clock(run.elapsed) + '</b><span>Время</span></div></div>' +
+        '<div class="p-metric">' + icon("menu_kills") + '<div><b>' + run.kills + '</b><span>Убийств</span></div></div>' +
+        '<div class="p-metric">' + icon("menu_gold") + '<div><b style="color:var(--gold)">' + Math.floor(run.gold) + '</b><span>Золото</span></div></div>' +
+        '</div></header>' +
         '<div class="p-tabs" role="tablist">' +
         '<button type="button" class="p-tab' + (pauseTab === "build" ? " active" : "") + '" data-action="pause-tab" data-value="build">Билд</button>' +
         '<button type="button" class="p-tab' + (pauseTab === "stats" ? " active" : "") + '" data-action="pause-tab" data-value="stats">Статы</button>' +
         '<button type="button" class="p-tab' + (pauseTab === "settings" ? " active" : "") + '" data-action="pause-tab" data-value="settings">Настройки</button></div>' +
-        tabHtml +
+        '<div class="p-body rpg-scroll">' + tabHtml + '</div>' +
         '<footer class="p-foot">' + button("quit", "Выйти", { danger: true, noIcon: true }) +
-        '<div class="p-foot-right">' + button("encyclopedia", "Кодекс", { ghost: true }) + button("sandbox-open", "Тест", { ghost: true }) +
+        '<div class="p-foot-right">' + button("encyclopedia", "Кодекс", { ghost: true }) + (stand ? button("sandbox-open", "Тест", { ghost: true }) : "") +
         button("resume", "Продолжить", { primary: true }) + "</div></footer>";
     } else if (current === "death") {
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">' + (run.hero === "archer" ? "ЛУЧНИЦА ПАЛА" : hero.name.toUpperCase() + " ПАЛ") + '</div></div>' +
-        "<p>" + clock(run.elapsed) + " · " + run.kills + " убийств</p>" +
+        '<div class="modal-hero-center">' + art("hero_" + run.hero + "_portrait", "ui-portrait") + '</div>' +
+        '<div class="result-grid two">' +
+        '<div class="res-tile">' + icon("menu_time") + '<b>' + clock(run.elapsed) + '</b><span>Время</span></div>' +
+        '<div class="res-tile">' + icon("menu_kills") + '<b>' + run.kills + '</b><span>Убийства</span></div>' +
+        '</div>' +
         actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
           button("ad-revive", "За рекламу · " + run.adRevives, { ghost: true, disabled: !run.adRevives }),
           button("quit", "Завершить", { danger: true, noIcon: true }));
     } else if (current === "chest") {
       const reward = run.reward;
       chestShownAt = performance.now();
+      const glowColor = reward.color || (reward.end ? "#ffb84d" : "#7cc8ff");
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">' + (reward.end ? "СУНДУК БОССА" : "СУНДУК МИНИ-БОССА") + '</div></div>' +
-        (visuals ? '<canvas class="chest-preview" width="160" height="114" aria-hidden="true"></canvas>' : "") +
-        '<p>' + icon(passiveIcons[reward.id] ?? reward.id) + '<strong' +
-        (reward.color ? ' style="color:' + reward.color + '"' : "") + ">" + reward.name + "</strong> · " + rewardDetail(reward) + "</p>" +
-        godBadge(reward) +
+        '<div class="chest-stage" style="--chest-glow:' + glowColor + '">' +
+        (visuals ? '<canvas class="chest-preview" width="160" height="114" aria-hidden="true"></canvas>' : "") + '</div>' +
+        '<div class="chest-reward-card chest-reward-line">' +
+        '<div class="chest-reward-title">' + icon(passiveIcons[reward.id] ?? reward.id) + '<strong' +
+        (reward.color ? ' style="color:' + reward.color + '"' : "") + ">" + reward.name + "</strong></div>" +
+        '<div class="chest-reward-desc">' + rewardDetail(reward) + "</div>" +
+        godBadge(reward, run.hero) + '</div>' +
         actions(button("chest", reward.end ? "К итогам" : "Продолжить", { primary: true }));
     } else if (current === "result") {
+      const goldVal = run.claimed ? run.paidGold : run.endGold;
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">' + (run.won ? "ПОБЕДА" : "ЗАБЕГ ОКОНЧЕН") + '</div></div>' +
-        statLines([["Время", clock(run.elapsed)], ["Убийства", run.kills], ["Уровень", run.level],
-          ["Золото", run.claimed ? run.paidGold : run.endGold]]) +
+        '<div class="result-grid">' +
+        '<div class="res-tile">' + icon("menu_time") + '<b>' + clock(run.elapsed) + '</b><span>Время</span></div>' +
+        '<div class="res-tile">' + icon("menu_kills") + '<b>' + run.kills + '</b><span>Убийства</span></div>' +
+        '<div class="res-tile">' + icon("menu_level") + '<b>' + run.level + '</b><span>Уровень</span></div>' +
+        '<div class="res-tile">' + icon("menu_gold") + '<b style="color:var(--gold)">' + goldVal + '</b><span>Золото</span></div>' +
+        '</div>' +
+        runReport() +
         (run.claimed ? actions(button("menu", "Главное меню", { primary: true })) :
-          actions(button("claim", "Забрать золото", { primary: true }), button("ad-gold", "Тест удвоения золота")));
+          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", "Удвоить золото")));
     } else if (current === "ad") {
-      html = "<h1>Тест добровольной рекламы</h1><p>Выберите исход просмотра. Награду выдаёт подтверждённый успех.</p>" +
-        actions(button("ad-success", "Успех", { primary: true }), button("ad-cancel", "Отмена"), button("ad-error", "Ошибка"));
+      html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОБРОВОЛЬНАЯ РЕКЛАМА</div></div>' +
+        '<p class="modal-sub">Выберите тестовый исход просмотра. Награду выдаёт подтверждённый успех.</p>' +
+        actions(button("ad-success", "Успех", { primary: true }), button("ad-cancel", "Отмена", { ghost: true }), button("ad-error", "Ошибка", { danger: true, noIcon: true }));
     }
     if (!storageAvailable && ["menu", "meta", "result"].includes(current)) {
-      html += "<p>Хранилище браузера недоступно. Прогресс хранится в этой вкладке.</p>";
+      html += '<p class="modal-sub">Хранилище браузера недоступно. Прогресс хранится в этой вкладке.</p>';
     }
-    const prevSandboxScroll = current === "sandbox" ? (panel.querySelector(".sandbox")?.scrollTop ?? 0) : 0;
-    const prevOverlayScroll = current === "sandbox" ? overlay.scrollTop : 0;
-    panel.innerHTML = html;
-    if (current === "sandbox") {
-      const sb = panel.querySelector(".sandbox");
-      if (sb) sb.scrollTop = prevSandboxScroll;
-      overlay.scrollTop = prevOverlayScroll;
-      return;
+    const savedScrolls = captureScrolls(sameScreen);
+    const keepStage = sameScreen && ["menu", "hero", "location"].includes(current) ? panel.querySelector(".stage-bg") : null;
+    if (keepStage) {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html;
+      const nextStage = tmp.querySelector(".stage-bg");
+      if (nextStage) {
+        keepStage.className = nextStage.className;
+        for (const child of Array.from(keepStage.children)) {
+          if (!child.classList.contains("ui-glsl-bg") && !child.classList.contains("bg-fx")) child.remove();
+        }
+        for (const child of Array.from(nextStage.children)) {
+          if (!child.classList.contains("bg-fx")) keepStage.appendChild(child);
+        }
+      } else {
+        panel.innerHTML = html;
+      }
+    } else {
+      panel.innerHTML = html;
     }
+    restoreScrolls(savedScrolls);
+    if (current === "sandbox") return;
     if (current === "encyclopedia") {
       globalThis.MythfallEncyclopedia.mount(panel.querySelector(".codex"), art, upgrades, readingRunCodex ? run : null);
       panel.querySelector("#codex-search").focus({ preventScroll: true });
@@ -449,20 +654,33 @@
     if (["menu", "hero", "location"].includes(current) && graphics.quality !== "low") {
       shaders?.mountMenuShader(panel.querySelector(".stage-bg"));
     }
-    const first = panel.querySelector("button:not(:disabled), select:not(:disabled)");
-    first?.focus({ preventScroll: true });
+    if (!sameScreen) {
+      if (current === "level") globalThis.MythfallAudio?.levelUp();
+      else if (current === "chest") globalThis.MythfallAudio?.chest();
+      else if (current === "result" && run) {
+        if (run.won) globalThis.MythfallAudio?.victory();
+        else globalThis.MythfallAudio?.defeat();
+      }
+      const first = panel.querySelector("button:not(:disabled), select:not(:disabled)");
+      first?.focus({ preventScroll: true });
+    }
   }
 
   function menu() {
     run = null;
+    sandboxGodMode = false;
+    unlockAll = false;
+    if (stand) { meta = game.profile(); selectedHero = "knight"; difficulty = 0; selectedHeat = 0; }
     readingRunCodex = false;
     sandboxOpen = false;
     tutorial = null;
+    cameraZoom = 1;
     screen = "menu";
     keys.clear();
   }
 
   function startTutorial() {
+    sandboxGodMode = false;
     selectedHero = "knight";
     selectedLocation = "forest";
     difficulty = 0;
@@ -472,9 +690,11 @@
     run.nextEvent = Infinity;
     visuals?.preload("explosion");
     visuals?.preload("slam");
+    cameraZoom = TUTORIAL_STAGE1_ZOOM;
     tutorial = {
       step: 0, startedAt: 0, moved: 0, lastX: run.player.x, lastY: run.player.y,
-      stepKills: 0, spawnedForStep: -1,
+      stepKills: 0, spawnedForStep: -1, wave2Spawned: false, bastionUsedAt: null,
+      goalLabel: "Пройдено: 0% · [Tab] пропустить",
     };
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
@@ -485,7 +705,7 @@
     if (!run) return;
     run.player.hp = run.player.maxHp;
     run.activeCd = 0;
-    run.nextSpawn = run.elapsed + .6;
+    run.nextSpawn = run.elapsed + .8;
     run.nextEvent = run.elapsed + 65;
     run.banner = {
       text: skipped ? "ЗАБЕГ НАЧАЛСЯ" : "ОБУЧЕНИЕ ПРОЙДЕНО!",
@@ -496,75 +716,167 @@
     };
   }
 
+  function spawnTutorialRing(count, types, dist, hp, angleOffset = 0) {
+    const p = run.player;
+    for (let i = 0; i < count; i++) {
+      const a = angleOffset + (i / count) * Math.PI * 2;
+      const sx = p.x + Math.cos(a) * dist;
+      const sy = p.y + Math.sin(a) * (dist * 0.8);
+      const pos = game.canStand(sx, sy, 16, run.location.tiles) ? { x: sx, y: sy } : { x: p.x + 150, y: p.y };
+      game.spawnEnemy(run, types[i % types.length], pos);
+      const foe = run.foes.at(-1);
+      if (foe) {
+        foe.hp = hp;
+        foe.maxHp = hp;
+      }
+    }
+  }
+
   function updateTutorial(dt) {
     if (!tutorial || !run || run.phase !== "playing") return;
     const p = run.player;
+    // Keep player safe during onboarding
+    if (p.hp < p.maxHp * 0.55) p.hp = p.maxHp * 0.55;
     tutorial.moved += Math.hypot(p.x - tutorial.lastX, p.y - tutorial.lastY);
     tutorial.lastX = p.x; tutorial.lastY = p.y;
-    const age = run.elapsed - tutorial.startedAt;
 
+    // Step 0 (~7-8s): Movement on an empty safe clearing
     if (tutorial.step === 0) {
-      if (tutorial.spawnedForStep !== 0) {
-        tutorial.spawnedForStep = 0;
-        for (let i = 0; i < 3; i++) {
-          const a = -0.6 + i * 0.6;
-          const sx = p.x + Math.cos(a) * 145, sy = p.y + Math.sin(a) * 110;
-          game.spawnEnemy(run, "slime", game.canStand(sx, sy, 14, run.location.tiles) ? { x: sx, y: sy } : { x: p.x + 120, y: p.y });
-          run.foes.at(-1).hp = run.foes.at(-1).maxHp = 34;
-        }
-      }
-      if ((tutorial.moved > 35 && run.kills >= 2) || age > 9) {
+      const distGoal = 820;
+      const pct = Math.min(100, Math.round(tutorial.moved / distGoal * 100));
+      tutorial.goalLabel = "Пройдено: " + pct + "% · [Tab] пропустить";
+      if (tutorial.moved >= distGoal) {
         tutorial.step = 1;
         tutorial.startedAt = run.elapsed;
+        tutorial.stepKills = run.kills;
+        tutorial.wave2Spawned = false;
       }
-    } else if (tutorial.step === 1) {
+      return;
+    }
+
+    // Step 1 (~10s): Weapon auto-attack against 8 slimes (2 waves of 4)
+    if (tutorial.step === 1) {
       if (tutorial.spawnedForStep !== 1) {
         tutorial.spawnedForStep = 1;
-        for (let i = 0; i < 6; i++) {
-          const a = i * Math.PI / 3;
-          run.pickups.push({ x: p.x + Math.cos(a) * 76, y: p.y + Math.sin(a) * 56, kind: "xp", value: 4 });
-        }
+        spawnTutorialRing(4, ["slime"], 190, 68, 0.35);
       }
-      if (Object.keys(run.auto).length > 0 || run.level >= 2) {
-        if (!Object.keys(run.auto).length) {
-          run.auto.fireball = { level: 1, cd: 0 };
-        }
+      const done = Math.min(8, run.kills - tutorial.stepKills);
+      if (!tutorial.wave2Spawned && (done >= 3 || run.foes.length <= 1)) {
+        tutorial.wave2Spawned = true;
+        spawnTutorialRing(4, ["slime"], 215, 68, 1.1);
+      }
+      if (run.xp >= run.goal - 1) run.xp = Math.max(0, run.goal - 2);
+      tutorial.goalLabel = "Побеждено слизней: " + done + " / 8 · [Tab] пропустить";
+      if (done >= 8) {
         tutorial.step = 2;
         tutorial.startedAt = run.elapsed;
-        tutorial.stepKills = run.kills;
+        tutorial.wave2Spawned = false;
       }
-    } else if (tutorial.step === 2) {
+      return;
+    }
+
+    // Step 2 (~8-9s): Collect 6 XP crystals across 3 spots -> exactly ONE level-up card pick
+    if (tutorial.step === 2) {
       if (tutorial.spawnedForStep !== 2) {
         tutorial.spawnedForStep = 2;
-        for (let i = 0; i < 5; i++) {
-          const a = i * Math.PI * 2 / 5;
-          const sx = p.x + Math.cos(a) * 155, sy = p.y + Math.sin(a) * 120;
-          game.spawnEnemy(run, i % 2 ? "beetle" : "slime", game.canStand(sx, sy, 14, run.location.tiles) ? { x: sx, y: sy } : { x: p.x + 130, y: p.y });
-          run.foes.at(-1).hp = run.foes.at(-1).maxHp = 32;
+        run.pickups = run.pickups.filter(item => item.kind !== "xp");
+        const needed = Math.max(6, run.goal - run.xp);
+        const per = Math.floor(needed / 6);
+        const rem = needed - per * 6;
+        const angles = [0, 2.15, -2.15];
+        for (let g = 0; g < 3; g++) {
+          const a = angles[g];
+          const gx = p.x + Math.cos(a) * 210;
+          const gy = p.y + Math.sin(a) * 160;
+          const spot = game.canStand(gx, gy, 18, run.location.tiles) ? { x: gx, y: gy } : { x: p.x + (g - 1) * 110, y: p.y + 95 };
+          for (let j = 0; j < 2; j++) {
+            const idx = g * 2 + j;
+            const val = per + (idx < rem ? 1 : 0);
+            run.pickups.push({ x: spot.x + (j ? 18 : -18), y: spot.y + (j ? -10 : 10), kind: "xp", value: Math.max(1, val) });
+          }
         }
       }
-      if (run.kills >= tutorial.stepKills + 3 || age > 7.5) {
+      const leftCrystals = run.pickups.filter(item => item.kind === "xp").length;
+      tutorial.goalLabel = leftCrystals > 0
+        ? "Собери кристаллы вокруг поляны (осталось: " + leftCrystals + ") · [Tab] пропустить"
+        : "Выбери 1 благословение Пантеона · [Tab] пропустить";
+      if (run.level >= 2) {
+        if (!Object.keys(run.auto).length) run.auto.fireball = { level: 1, cd: 0 };
         tutorial.step = 3;
         tutorial.startedAt = run.elapsed;
+        tutorial.stepKills = run.kills;
+        tutorial.wave2Spawned = false;
+      }
+      return;
+    }
+
+    // Step 3 (~11-12s): Watch Pantheon power & god phantom work against 12 enemies (2 waves of 6)
+    if (tutorial.step === 3) {
+      if (tutorial.spawnedForStep !== 3) {
+        tutorial.spawnedForStep = 3;
+        spawnTutorialRing(6, ["slime", "slime", "wolf"], 205, 76, 0.2);
+      }
+      const done = Math.min(12, run.kills - tutorial.stepKills);
+      if (!tutorial.wave2Spawned && (done >= 5 || run.foes.length <= 2)) {
+        tutorial.wave2Spawned = true;
+        spawnTutorialRing(6, ["slime", "wolf"], 230, 78, 0.75);
+      }
+      if (run.xp >= run.goal - 1) run.xp = Math.max(0, run.goal - 2);
+      tutorial.goalLabel = "Побеждено с силой Пантеона: " + done + " / 12 · [Tab] пропустить";
+      if (done >= 12) {
+        tutorial.step = 4;
+        tutorial.startedAt = run.elapsed;
+        tutorial.bastionUsedAt = null;
         run.activeCd = 0;
       }
-    } else if (tutorial.step === 3) {
-      if (run.activeLeft > 0 || age > 10) {
-        finishTutorial(false);
+      return;
+    }
+
+    // Step 4 (~6-7s): Activate Bastion [Space] against wolves, feel 3s invulnerability -> Stage 2 camera (1.0x) & Wave 1
+    if (tutorial.step === 4) {
+      if (tutorial.spawnedForStep !== 4) {
+        tutorial.spawnedForStep = 4;
+        spawnTutorialRing(5, ["wolf"], 195, 72, 0.4);
+      }
+      if (run.xp >= run.goal - 1) run.xp = Math.max(0, run.goal - 2);
+      if (tutorial.bastionUsedAt === null) {
+        tutorial.goalLabel = "Нажми [Пробел] для активации Бастиона · [Tab] пропустить";
+        if (run.activeLeft > 0) tutorial.bastionUsedAt = run.elapsed;
+      } else {
+        const left = Math.max(0, 2.8 - (run.elapsed - tutorial.bastionUsedAt));
+        tutorial.goalLabel = "Бастион активен! Настоящий забег через " + left.toFixed(1) + " с...";
+        if (left <= 0) finishTutorial(false);
       }
     }
   }
 
   function dispatch(action, value) {
+    if (!stand && (action.startsWith("sb-") || action.startsWith("sandbox-"))) return;
+    if (action === "start" && !isHeroUnlocked(selectedHero)) return;
     if (deathAge !== null && deathAge < deathAnimationTime) return;
     if (ad && !["ad-success", "ad-cancel", "ad-error"].includes(action)) return;
     const fromCodex = screen === "encyclopedia";
     switch (action) {
+      case "records": if (!run) screen = "records"; break;
       case "hero":
         if (!run && ["menu", "hero"].includes(screen) && Object.hasOwn(heroes, value)) {
           selectedHero = value;
           visuals?.preload(value);
           if (value !== "knight") visuals?.preload(value + "Active");
+        }
+        break;
+      case "buy-hero":
+        if (!run && value && heroUnlocks[value]?.premium) {
+          meta.premiumHeroes ??= {};
+          meta.premiumHeroes[value] = true;
+          save();
+        }
+        break;
+      case "buy-god":
+        if (!run && (value === "frost" || value === "volt")) {
+          meta.premiumGods ??= {};
+          meta.premiumGods[value] = true;
+          save();
         }
         break;
       case "flow-hero":
@@ -591,14 +903,33 @@
           if (unlockAll || d <= meta.difficulty) difficulty = d;
         }
         break;
+      case "audio-step": {
+        const [k, raw] = String(value || "").split(":");
+        const pct = Number(raw);
+        if (globalThis.MythfallAudio && !Number.isNaN(pct)) {
+          if (k === "volume") globalThis.MythfallAudio.setVolume(pct / 100);
+          else if (k === "musicVolume") globalThis.MythfallAudio.setMusicVolume(pct / 100);
+          globalThis.MythfallAudio.uiClick();
+          renderOverlay(true);
+        }
+        return;
+      }
       case "pause-tab":
         if (run?.phase === "pause" && ["build", "stats", "settings"].includes(value)) pauseTab = value;
         break;
       case "sb-unlock-all":
         unlockAll = !unlockAll;
+        if (unlockAll) {
+          meta.premiumHeroes = { berserker: true, assassin: true, necromancer: true };
+          meta.premiumGods = { frost: true, volt: true };
+          save();
+        }
         break;
       case "tutorial-start":
-        if (!run && screen === "menu") startTutorial();
+        if (sandboxOpen || (!run && screen === "menu")) {
+          sandboxOpen = false;
+          startTutorial();
+        }
         break;
       case "start":
       case "sandbox-start":
@@ -612,6 +943,7 @@
           }
           if (action === "sandbox-start") {
             run.phase = "pause";
+            run.unlockedGods = { ignis: true, nerea: true, terra: true, zephyr: true, frost: true, volt: true };
             sandboxOpen = true;
             sandboxGodMode = true;
           }
@@ -638,8 +970,47 @@
         if (run) {
           sandboxOpen = false;
           run.phase = "playing";
-          run.xp = run.nextXp;
+          run.xp = run.goal;
           game.advance(run, 0.016, { x: 0, y: 0 }, viewport());
+        }
+        break;
+      case "sb-hit-self":
+        if (run) {
+          sandboxOpen = false;
+          sandboxGodMode = false;
+          run.phase = "playing";
+          const p = run.player;
+          p.hp = Math.max(1, p.hp - 25);
+          p.hitAt = run.elapsed;
+          p.lastDamage = 25;
+        }
+        break;
+      case "sb-skeletons":
+        if (run) {
+          const p = run.player;
+          for (let i = 0; i < 15; i++) {
+            const a = (i / 15) * Math.PI * 2;
+            const r = 44 + (i % 3) * 18;
+            const sx = p.x + Math.cos(a) * r, sy = p.y + Math.sin(a) * r;
+            const spot = game.canStand(sx, sy, 10, run.location.tiles) ? { x: sx, y: sy } : { x: p.x, y: p.y };
+            run.skeletons.push({ ...spot, radius: 10, expires: run.elapsed + 14, nextAttack: run.elapsed + .25, facing: Math.cos(a) < 0 ? -1 : 1 });
+          }
+        }
+        break;
+      case "sb-wave":
+        if (run && value) {
+          const w = Math.max(1, Math.min(5, Number(value) || 1));
+          run.wave = w;
+          run.elapsed = Math.max(run.elapsed, ((w - 1) / 5) * run.stage.time + 1);
+          run.waveName = ["Разведчики", "Охотники", "Обстрел", "Ковен чащи", "Натиск орды"][w - 1] || run.waveName;
+        }
+        break;
+      case "sb-heat":
+        if (run && value !== undefined) {
+          const h = Math.max(0, Math.min(5, Number(value) || 0));
+          selectedHeat = h;
+          run.heat = h;
+          run.weather = game.pickWeather(run.location.id, run.difficulty, h);
         }
         break;
       case "sb-heal":
@@ -738,8 +1109,9 @@
         if (run && Object.hasOwn(heroes, value)) {
           selectedHero = value;
           const prevAuto = run.auto;
-          run = game.createRun(meta, difficulty, Math.random, selectedHero, run.location.id);
+          run = game.createRun(meta, difficulty, Math.random, selectedHero, run.location.id, selectedHeat);
           run.auto = prevAuto;
+          run.unlockedGods = { ignis: true, nerea: true, terra: true, zephyr: true, frost: true, volt: true };
           run.phase = "pause";
           sandboxOpen = true;
           visuals?.preload(selectedHero);
@@ -753,6 +1125,7 @@
           const prevAuto = run.auto;
           run = game.createRun(meta, difficulty, Math.random, run.hero, selectedLocation, selectedHeat);
           run.auto = prevAuto;
+          run.unlockedGods = { ignis: true, nerea: true, terra: true, zephyr: true, frost: true, volt: true };
           run.phase = "pause";
           sandboxOpen = true;
         }
@@ -761,6 +1134,9 @@
         if (run && Object.hasOwn(game.WEATHERS, value)) {
           run.weather = game.WEATHERS[value];
         }
+        break;
+      case "settings":
+        if (!run) screen = "settings";
         break;
       case "meta": if (!run) screen = "meta"; break;
       case "encyclopedia":
@@ -791,7 +1167,7 @@
       case "revive": if (run) game.revive(run); break;
       case "chest": if (run) game.closeChest(run); break;
       case "claim":
-        if (run?.phase === "result" && !run.claimed) { game.claim(run, meta); save(); }
+        if (run?.phase === "result" && !run.claimed) { game.claim(run, meta); save(); menu(); }
         break;
       case "ad-reroll": if (run?.phase === "level" && run.adRerolls) ad = "reroll"; break;
       case "ad-revive": if (run?.phase === "death" && run.adRevives) ad = "revive"; break;
@@ -816,9 +1192,44 @@
 
   panel.addEventListener("click", event => {
     const target = event.target.closest("button[data-action]");
-    if (target) dispatch(target.dataset.action, target.dataset.value);
+    if (target) {
+      const act = target.dataset.action;
+      if (act === "pause-tab" || act === "hero-step") globalThis.MythfallAudio?.uiTab();
+      else globalThis.MythfallAudio?.uiClick();
+      dispatch(act, target.dataset.value);
+    }
+  });
+  function applyAudioInput(target, rebuild) {
+    const audioKey = target?.dataset?.audio;
+    if (!audioKey || !globalThis.MythfallAudio) return false;
+    if (audioKey === "enabled") globalThis.MythfallAudio.setEnabled(target.checked);
+    else if (audioKey === "musicEnabled") globalThis.MythfallAudio.setMusicEnabled(target.checked);
+    else if (audioKey === "volume" || audioKey === "musicVolume") {
+      const pct = Math.round(Number(target.value) / 25) * 25;
+      if (audioKey === "volume") globalThis.MythfallAudio.setVolume(pct / 100);
+      else globalThis.MythfallAudio.setMusicVolume(pct / 100);
+      const valEl = panel.querySelector('[data-audio-val="' + audioKey + '"]');
+      if (valEl) valEl.textContent = pct + "%";
+      const box = target.closest(".audio-slider-box");
+      if (box) {
+        for (const btn of box.querySelectorAll(".audio-tick")) {
+          btn.classList.toggle("active", btn.dataset.value === audioKey + ":" + pct);
+        }
+      }
+      if (rebuild) globalThis.MythfallAudio.uiClick();
+      return true;
+    }
+    if (rebuild) {
+      globalThis.MythfallAudio.uiClick();
+      renderOverlay(true);
+    }
+    return true;
+  }
+  panel.addEventListener("input", event => {
+    if (applyAudioInput(event.target, false)) return;
   });
   panel.addEventListener("change", event => {
+    if (applyAudioInput(event.target, true)) return;
     const setting=event.target.dataset.graphic;
     if(setting) {
       graphics[setting]=setting==="quality"?event.target.value:event.target.checked;
@@ -831,12 +1242,6 @@
       renderOverlay(true);
       panel.querySelector("[data-heat-slider]")?.focus({ preventScroll: true });
       return;
-    }
-    if (event.target.id === "difficulty") difficulty = Math.min(meta.difficulty, Number(event.target.value));
-    if (!run && event.target.id === "location" && Object.hasOwn(game.MAPS, event.target.value)) {
-      selectedLocation = event.target.value;
-      renderOverlay(true);
-      panel.querySelector("#location").focus({ preventScroll: true });
     }
   });
 
@@ -851,7 +1256,7 @@
       finishTutorial(true);
       return;
     }
-    if (event.code === "F2" && run && ["playing", "pause"].includes(run.phase)) {
+    if (stand && event.code === "F2" && run && ["playing", "pause"].includes(run.phase)) {
       event.preventDefault();
       dispatch(sandboxOpen ? "sb-resume" : "sandbox-open");
       return;
@@ -876,7 +1281,7 @@
       dispatch("flow-hero");
       return;
     }
-    if (!run && screen === "encyclopedia" && event.code === "Escape") {
+    if (!run && ["records","encyclopedia"].includes(screen) && event.code === "Escape") {
       event.preventDefault();
       dispatch("menu");
       return;
@@ -920,8 +1325,9 @@
   }
 
   function viewport(p = run?.player ?? game.MAPS[selectedLocation].spawn) {
-    const width = display.width / display.scale;
-    const height = display.height / display.scale;
+    const sc = activeScale();
+    const width = display.width / sc;
+    const height = display.height / sc;
     return {
       width, height,
       x: width < game.WORLD.width ? Math.max(0, Math.min(game.WORLD.width - width, p.x - width / 2)) : (game.WORLD.width - width) / 2,
@@ -978,17 +1384,46 @@
   }
 
   function drawFlash(effect, anchor) {
+    if(effect.impactY !== undefined && !graphics.reduced && effect.max-effect.ttl < .105) {
+      // The spark stays at the contact point while the number travels.
+      const k=(effect.max-effect.ttl)/.105;
+      const radius=(effect.crit?11:5)*(1-k);
+      ctx.save();
+      ctx.translate(effect.x,effect.impactY);
+      ctx.rotate(effect.crit?.3:-.42);
+      ctx.fillStyle=effect.crit?"#ffdb68":"#fff7d9";
+      ctx.beginPath();
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4, r=i%2?radius*.27:radius;
+        ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
     if(effect.text && !graphics.numbers && /^[+-]?\d/.test(effect.text)) return;
     const dim=graphics.reduced && !effect.text && !effect.artZone && !effect.artDeath;
     ctx.globalAlpha = Math.min(1, effect.ttl / effect.max * 1.5)*(dim?.52:1);
     if (effect.text) {
       ctx.save();
-      ctx.strokeStyle="#241d35";
-      ctx.lineWidth=3;
-      ctx.lineJoin="round";
       const progress=1-effect.ttl/effect.max;
-      const color=effect.crit?"#ffdc62":effect.text.startsWith("-")?"#ff7365":effect.text.startsWith("+")?"#80ffad":effect.color;
-      text(effect.text,effect.x,effect.y-24-Math.sqrt(progress)*32,color,effect.crit?21:15,"center",true);
+      const isCrit=!!effect.crit;
+      const isDodge=effect.text==="Уклон" || effect.text==="Уклон!";
+      const isHurt=effect.text.startsWith("-");
+      const isHeal=effect.text.startsWith("+");
+      const pop=isCrit?(progress<.18?1+.42*Math.sin(progress/.18*Math.PI):1):1;
+      const label=isCrit&&!effect.text.endsWith("!")?effect.text+"!":effect.text;
+      const color=isCrit?"#ffd84d":isDodge?"#8ceeff":isHurt?"#ff695e":isHeal?"#7dffad":effect.color;
+      const sz=Math.round((isCrit?22:isHurt?17:15)*pop);
+      ctx.strokeStyle=isCrit?"#381608":"#1a1224";
+      ctx.lineWidth=isCrit?4.2:3;
+      ctx.lineJoin="round";
+      const lane=effect.lane??0;
+      const arc=Math.sqrt(progress);
+      let x=effect.x+lane*(4+arc*9);
+      const y=effect.y-24-arc*(isCrit?46:30)-Math.abs(lane)*3;
+      if(effect.impactY!==undefined && run.beacon>0 && Math.abs(x-anchor.x)<36 && Math.abs(y-anchor.y+44)<42)
+        x=anchor.x+(x<anchor.x?-1:1)*36;
+      text(label,x,y,color,sz,"center",true);
       ctx.restore();
     } else if (!visuals?.effect(ctx, effect, anchor)) {
       if (effect.arc !== undefined) {
@@ -1025,17 +1460,28 @@
   function worldObjects(view, presentation) {
     const p = run.player;
     const anchor = presentation?.player ?? p;
-    const actors = [...run.foes, p];
-    if (run.summon) actors.push(run.summon);
+    const threats=[];
+    let close=0;
     const visible=(item,margin)=>item.x>=view.x-margin && item.x<=view.x+view.width+margin &&
       item.y>=view.y-margin && item.y<=view.y+view.height+margin;
     const queue=[];
-    for(const actor of actors) {
-      if(actor!==p && !visible(actor,actor.radius*5+42)) continue;
-      const pose=actor===p?anchor:visuals?.renderPosition(actor,run.elapsed,presentation.dt);
+    queue.push({actor:p,pose:anchor,depth:anchor.y});
+    if(run.summon && visible(run.summon,run.summon.radius*5+42)){
+      const pose=visuals?.renderPosition(run.summon,run.elapsed,presentation.dt);
+      queue.push({actor:run.summon,pose,depth:pose?.y??run.summon.y});
+    }
+    for(const actor of run.foes) {
+      const d2=(actor.x-anchor.x)**2+(actor.y-anchor.y)**2;
+      if(actor.kind==="final" || actor.kind==="mini" || d2<4096) threats.push(actor);
+      if(d2<180**2) close++;
+      if(!visible(actor,actor.radius*5+42)) continue;
+      const pose=visuals?.renderPosition(actor,run.elapsed,presentation.dt);
       queue.push({actor,pose,depth:pose?.y??actor.y});
     }
-    const threats=run.foes.filter(foe=>foe.kind==="final" || foe.kind==="mini" || Math.hypot(foe.x-anchor.x,foe.y-anchor.y)<64);
+    const beaconTarget=close>=6 || threats.some(e=>(e.x-anchor.x)**2+(e.y-anchor.y)**2<45**2)?1:0;
+    const previousBeacon=run.beacon??0;
+    run.beacon=previousBeacon+(beaconTarget-previousBeacon)*Math.min(1,presentation.dt*14);
+    if(run.beacon<.01) run.beacon=0;
     const visProps = visuals?.visibleProps(run.location,view)??[];
     for(const prop of visProps) {
       visuals.fadeProp(prop,anchor,presentation.dt,run.warnings,threats);
@@ -1044,6 +1490,10 @@
     shaders?.updateMicroAnimations(run, anchor, presentation.dt, graphics.quality);
     for(const item of run.pickups) if(visible(item,40)) queue.push({item,depth:item.y});
     for(const chest of run.chests) if(visible(chest,64)) queue.push({chest,depth:chest.y});
+    for(const sk of run.skeletons) if(visible(sk,60)) {
+      visuals?.shadow(ctx,sk,10,"skeleton");
+      queue.push({sk,depth:sk.y});
+    }
     for(const entry of queue) {
       if(entry.actor && entry.actor.hp>0) {
         if (shaders?.castShadow) shaders.castShadow(ctx, entry.pose.x, entry.pose.y, entry.actor.radius, entry.actor.type, run.location?.id);
@@ -1062,15 +1512,21 @@
     const swing = run.flashes.findLast(effect => effect.arc !== undefined);
     const hit = run.flashes.some(effect => effect.text?.startsWith("-"));
     ctx.save();
-    if(graphics.reduced) ctx.globalAlpha=.52;
+    ctx.globalAlpha=graphics.reduced?.52:1-.09*run.beacon;
     for (const field of run.pantheonFields) visuals?.pantheonPresence(ctx, field, anchor, run.elapsed);
     ctx.restore();
     for (const effect of run.flashes) {
       if (effect.ground) drawFlash(effect, anchor);
     }
     if (p.hp > 0) visuals?.pickupAuras(ctx, run, anchor);
-    if (run.activeLeft) visuals?.bastion(ctx, anchor, "back", run.elapsed);
-    for (const {actor:enemy,pose,prop,item,chest} of queue.sort((a,b)=>a.depth-b.depth)) {
+    const bastion=run.hero==="knight" && run.activeLeft>0;
+    if (bastion) visuals?.bastion(ctx, anchor, "back", run.elapsed);
+    if (run.hero==="berserker" && run.activeLeft>0) visuals?.rageAura(ctx,anchor,run.elapsed);
+    for (const {actor:enemy,pose,prop,item,chest,sk} of queue.sort((a,b)=>a.depth-b.depth)) {
+      if(sk) {
+        if(!visuals?.skeleton(ctx,sk,run.elapsed)) circle(sk.x,sk.y,8,"#d8f7e6","#1a2822",1.5);
+        continue;
+      }
       if(prop) {
         visuals.drawProp(ctx,prop,run.elapsed,debugDepth);
         continue;
@@ -1103,7 +1559,7 @@
 
       if (enemy === p) {
         if (p.guard > 0) circle(anchor.x, anchor.y, p.radius + 9, null, "#9cd6ee", 2);
-        if (p.shield > 0 && !run.activeLeft && p.hp > 0) {
+        if (p.shield > 0 && !bastion && p.hp > 0) {
           if (visuals?.shieldDome) visuals.shieldDome(ctx, anchor, p.radius, run.elapsed);
           else circle(anchor.x, anchor.y, p.radius + 6, null, "#cad5da", 2);
         }
@@ -1144,7 +1600,7 @@
     for (const shot of run.shots) if (!visuals?.shot(ctx, shot, run.elapsed)) circle(shot.x, shot.y, 4, "#f1a294");
     for (const shot of run.friendlyShots) if (!visuals?.friendlyShot(ctx, shot, run.elapsed)) circle(shot.x, shot.y, 4, "#dce6a0");
     for (const effect of run.heroEffects) visuals?.heroEffect(ctx, effect, run.elapsed);
-    if (run.activeLeft && !visuals?.bastion(ctx, anchor, "front", run.elapsed)) {
+    if (bastion && !visuals?.bastion(ctx, anchor, "front", run.elapsed)) {
       circle(anchor.x, anchor.y, p.radius + 6, null, "#f8db88", 2);
     }
     for (const effect of run.flashes) {
@@ -1166,6 +1622,19 @@
     }
     for (const effect of run.flashes) {
       if (effect.text && visible(effect,80)) drawFlash(effect, anchor);
+    }
+    // Keep the marker visible through the crowd, without covering the sprite.
+    if (p.hp>0 && run.beacon>0) {
+      ctx.save();
+      ctx.globalAlpha=run.beacon;
+      ctx.translate(anchor.x,anchor.y-62+(graphics.reduced?0:Math.sin(run.elapsed*5)*1.8));
+      ctx.beginPath();
+      ctx.moveTo(-9,-5); ctx.lineTo(0,-2); ctx.lineTo(9,-5);
+      ctx.lineTo(0,7); ctx.closePath();
+      ctx.strokeStyle="#251934"; ctx.lineWidth=4; ctx.lineJoin="round"; ctx.stroke();
+      ctx.fillStyle="#ffcc47"; ctx.fill();
+      ctx.fillStyle="#fff6c4"; ctx.fillRect(-2,-4,4,5);
+      ctx.restore();
     }
     return visProps;
   }
@@ -1195,7 +1664,8 @@
   }
 
   function render(view, presentation) {
-    const { width, height, ratio, scale } = display;
+    const { width, height, ratio } = display;
+    const scale = activeScale();
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.fillStyle = "#151b17";
@@ -1204,8 +1674,11 @@
     ctx.scale(scale, scale);
     ctx.translate(-view.x, -view.y);
     if(graphics.shake && run) {
-      const impact=run.flashes.find(e=>e.artZone && e.radius>=70);
-      if(impact) ctx.translate(0,Math.sin(run.elapsed*93)*2*impact.ttl/impact.max);
+      const impact=run.flashes.find(e=>(e.artZone && e.radius>=70) || (e.text?.startsWith("-") && e.ttl/e.max>.65) || (e.crit && e.ttl/e.max>.82));
+      if(impact) {
+        const amp=impact.artZone?2.5:impact.crit?1.5:2.2;
+        ctx.translate(Math.cos(run.elapsed*117)*amp*.6,Math.sin(run.elapsed*93)*amp*impact.ttl/impact.max);
+      }
     }
     arena(view);
     let visProps = [];
@@ -1216,6 +1689,18 @@
     ctx.restore();
     if (run) {
       shaders?.applyWorldLighting(ctx, run, presentation?.player ?? run.player, view, scale, width, height, visProps, run.elapsed, graphics.quality);
+      if (cameraZoom > 1.02) {
+        const focus = Math.max(0, Math.min(1, (cameraZoom - 1) / (TUTORIAL_STAGE1_ZOOM - 1)));
+        const anchor = presentation?.player ?? run.player;
+        const sx = (anchor.x - view.x) * scale;
+        const sy = (anchor.y - view.y) * scale;
+        const minSide = Math.min(width, height);
+        const mask = ctx.createRadialGradient(sx, sy, minSide * 0.36, sx, sy, minSide * 0.85);
+        mask.addColorStop(0, "rgba(10, 9, 14, 0)");
+        mask.addColorStop(1, `rgba(8, 7, 12, ${(focus * 0.24).toFixed(3)})`);
+        ctx.fillStyle = mask;
+        ctx.fillRect(0, 0, width, height);
+      }
       hud();
     }
   }
@@ -1239,7 +1724,7 @@
         y: Number(down("KeyS", "ArrowDown")) - Number(down("KeyW", "ArrowUp")),
       }, view);
       if (tutorial) updateTutorial(FIXED_STEP);
-      if (sandboxGodMode && run.player) {
+      if (stand && sandboxGodMode && run.player) {
         run.player.hp = run.player.maxHp;
         run.player.deathAt = undefined;
       }
@@ -1255,6 +1740,12 @@
     const chest = run?.phase === "chest" ? panel.querySelector(".chest-preview") : null;
     if (chest) visuals?.chestPanel(chest, run.reward.end, (now - chestShownAt) / 1000);
     const dt = run?.phase === "playing" && !ad ? Math.min(.05, frameDelta) : 0;
+    const targetZoom = tutorial ? TUTORIAL_STAGE1_ZOOM : 1;
+    if (Math.abs(cameraZoom - targetZoom) > 0.003) {
+      cameraZoom += (targetZoom - cameraZoom) * Math.min(1, frameDelta * 2.2);
+    } else {
+      cameraZoom = targetZoom;
+    }
     const player = run && visuals?.renderPosition(run.player, run.elapsed, deathAge === null ? dt : Math.min(.05, frameDelta));
     render(viewport(player || undefined), { player, dt });
     requestAnimationFrame(tick);

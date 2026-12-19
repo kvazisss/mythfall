@@ -7,10 +7,10 @@
   const WORLD = { width: COLS * TILE, height: ROWS * TILE };
   const STAGES = [
     { name: "I · Обычная",      time: 300, minis: 2, gold: 1,   hpMult: 1.00, dmgMult: 1.00, spawnMult: 1.00 },
-    { name: "II · Сложная",     time: 450, minis: 3, gold: 1.5, hpMult: 1.45, dmgMult: 1.25, spawnMult: 1.14 },
-    { name: "III · Героическая",time: 600, minis: 4, gold: 2,   hpMult: 1.95, dmgMult: 1.50, spawnMult: 1.28 },
-    { name: "IV · Мифическая",  time: 750, minis: 5, gold: 3,   hpMult: 2.55, dmgMult: 1.80, spawnMult: 1.42 },
-    { name: "V · Божественная", time: 900, minis: 6, gold: 5,   hpMult: 3.30, dmgMult: 2.15, spawnMult: 1.58 },
+    { name: "II · Сложная",     time: 450, minis: 3, gold: 1.5, hpMult: 1.32, dmgMult: 1.18, spawnMult: 1.12 },
+    { name: "III · Героическая",time: 600, minis: 4, gold: 2,   hpMult: 1.72, dmgMult: 1.38, spawnMult: 1.24 },
+    { name: "IV · Мифическая",  time: 750, minis: 5, gold: 3,   hpMult: 2.25, dmgMult: 1.62, spawnMult: 1.36 },
+    { name: "V · Божественная", time: 900, minis: 6, gold: 5,   hpMult: 2.90, dmgMult: 1.92, spawnMult: 1.48 },
   ];
   const WEATHERS = {
     clear:    { id: "clear",    name: "Ясно",          icon: "☀", windX: 0,   windY: 0,  visibility: 1.00, desc: "Без погодных помех" },
@@ -30,11 +30,11 @@
     sky:    { hp: 1.10, speed: 1.12, gold: 1.20, xp: 1.15, label: "Быстрые враги · Опыт +15%" },
   };
   const WAVES = [
-    { name: "Разведчики",  pool: ["slime", "beetle"],                                           cadence: 1.02, batch: 2, eliteChance: .00 },
-    { name: "Охотники",    pool: ["wolf", "golem", "beetle", "boar"],                           cadence: .82,  batch: 2, eliteChance: .09 },
-    { name: "Обстрел",     pool: ["shooter", "bomb", "boar", "wolf"],                           cadence: .66,  batch: 3, eliteChance: .12 },
-    { name: "Ковен чащи",  pool: ["witch", "spirit", "fairy", "golem", "shooter"],              cadence: .52,  batch: 3, eliteChance: .15 },
-    { name: "Натиск орды", pool: ["slime","wolf","golem","shooter","bomb","witch","spirit","fairy","boar","beetle"], cadence: .38, batch: 4, eliteChance: .19 },
+    { name: "Разведчики",  pool: ["slime", "beetle"],                                           cadence: 1.12, batch: 2, eliteChance: .00 },
+    { name: "Охотники",    pool: ["wolf", "golem", "beetle", "boar"],                           cadence: .88,  batch: 2, eliteChance: .08 },
+    { name: "Обстрел",     pool: ["shooter", "bomb", "boar", "wolf"],                           cadence: .70,  batch: 3, eliteChance: .11 },
+    { name: "Ковен чащи",  pool: ["witch", "spirit", "fairy", "golem", "shooter"],              cadence: .55,  batch: 3, eliteChance: .15 },
+    { name: "Натиск орды", pool: ["slime","wolf","golem","shooter","bomb","witch","spirit","fairy","boar","beetle"], cadence: .40, batch: 4, eliteChance: .19 },
   ];
   const ACTIVE_TIME = [3, 3.2, 3.4, 3.6, 3.8, 4, 4.2, 4.4, 4.7, 5];
   const ACTIVE_CD = [36, 35.5, 35, 34.5, 34, 33.5, 33, 32, 31, 30];
@@ -42,121 +42,183 @@
   const META_PRICES = [100, 200, 350, 550, 800, 1200, 1800, 2600, 3800, 5500];
   const HEROES = {
     knight: { name: "Рыцарь", weapon: "Меч", icon: "sword", active: "Бастион", activeIcon: "bastion", hp: 150, armor: 10,
-      speed: 1, haste: 1, damage: 1, reach: 104, power: 43, interval: .79,
+      speed: 1, haste: 1, damage: 1, reach: 106, power: 44, interval: .76,
+      megaGod: "Терра", goodGod: "Игнис", badGod: "Нерея", worstGod: "Зефир",
       passive: "+20% эффективности брони" },
     archer: { name: "Лучник", weapon: "Лук", icon: "hero_archer_weapon_icon", active: "Дождь стрел", activeIcon: "hero_archer_active_icon",
-      hp: 80, armor: 0, speed: 1.15 / .95, haste: 1.10, damage: 1, cd: 28, reach: 455, power: 32, interval: .74,
-      projectileSpeed: 520, activeRadius: 100, activePower: 34,
-      release: .25, passive: "+1 пробитие" },
+      hp: 85, armor: 0, speed: 1.15 / .95, haste: 1.10, damage: 1, cd: 28, reach: 465, power: 38, interval: .61,
+      projectileSpeed: 610, activeRadius: 108, activePower: 40,
+      megaGod: "Зефир", goodGod: "Вольт", badGod: "Игнис", worstGod: "Терра",
+      release: .22, passive: "+1 пробитие" },
     mage: { name: "Маг", weapon: "Посох", icon: "hero_mage_weapon_icon", active: "Метеорит", activeIcon: "hero_mage_active_icon",
-      hp: 75, armor: 0, speed: 1 / .95, haste: .90, damage: 1.2, cd: 34, reach: 325, power: 48, interval: 1.12,
-      projectileSpeed: 380, splashRadius: 64, activeRadius: 132, activePower: 182,
+      hp: 80, armor: 0, speed: 1 / .95, haste: .92, damage: 1.2, cd: 34, reach: 340, power: 52, interval: .96,
+      projectileSpeed: 400, splashRadius: 72, activeRadius: 138, activePower: 195,
+      megaGod: "Игнис", goodGod: "Вольт", badGod: "Терра", worstGod: "Нерея",
       release: 2 / 12, passive: "+15% стихийного урона" },
     druid: { name: "Друид", weapon: "Тотем", icon: "hero_druid_weapon_icon", active: "Призыв энта", activeIcon: "hero_druid_active_icon",
-      hp: 100, armor: 3, speed: 1 / .95, haste: 1, damage: 1, cd: 40, reach: 345, power: 30, interval: 1,
-      projectileSpeed: 345, summonDuration: 12, summonPower: 42, activeRadius: 100,
+      hp: 105, armor: 3, speed: 1 / .95, haste: 1, damage: 1, cd: 38, reach: 355, power: 40, interval: .78,
+      projectileSpeed: 370, summonDuration: 13, summonPower: 52, activeRadius: 106,
+      megaGod: "Нерея", goodGod: "Терра", badGod: "Вольт", worstGod: "Игнис",
       release: 2 / 12, passive: "+25% урона призывов" },
+    berserker: { name: "Берсерк", premium: true, priceLabel: "299 ₽", weapon: "Два топора", icon: "hero_berserker_weapon_icon",
+      active: "Ярость", activeIcon: "hero_berserker_active_icon", hp: 125, armor: 5, speed: 1.05 / .95, haste: 1.18, damage: 1.12,
+      cd: 35, reach: 106, power: 34, interval: .70, activeDuration: 6,
+      megaGod: "Игнис", goodGod: "Терра", badGod: "Нерея", worstGod: "Фрост",
+      passive: "+1% урона за каждые 2% потерянного здоровья" },
+    assassin: { name: "Ассасин", premium: true, priceLabel: "299 ₽", weapon: "Кинжалы", icon: "hero_assassin_weapon_icon",
+      active: "Теневой рывок", activeIcon: "hero_assassin_active_icon", hp: 78, armor: 0, speed: 1.25 / .95, haste: 1.26, damage: 1.08,
+      cd: 15, reach: 112, power: 28, interval: .58, activeRadius: 145, activePower: 132,
+      megaGod: "Вольт", goodGod: "Зефир", badGod: "Фрост", worstGod: "Терра",
+      passive: "+15% к шансу критического удара" },
+    necromancer: { name: "Некромант", premium: true, priceLabel: "349 ₽", weapon: "Гримуар", icon: "hero_necromancer_weapon_icon",
+      active: "Армия скелетов", activeIcon: "hero_necromancer_active_icon", hp: 90, armor: 2, speed: 1.02, haste: 1, damage: 1,
+      cd: 46, reach: 360, power: 44, interval: .76, projectileSpeed: 400, summonDuration: 11, summonPower: 28,
+      megaGod: "Фрост", goodGod: "Нерея", badGod: "Вольт", worstGod: "Игнис",
+      release: 2 / 12, passive: "8% шанс призвать скелета при убийстве" },
   };
+  function godAffinity(heroId, godName) {
+    const h = HEROES[heroId];
+    if (!h || !godName) return 1;
+    if (h.megaGod === godName) return 1.35;
+    if (h.goodGod === godName) return 1.15;
+    if (h.badGod === godName) return 0.80;
+    if (h.worstGod === godName) return 0.60;
+    return 1;
+  }
   const AUTO = [
     { id: "fireball", name: "Огненный шар", god: "Игнис", target: "near", damage: 26, interval: 1.7, area: 78, reach: 360,
-      color: "#ffa057", burnDamage: 4, detail: "Взрывается у ближайшего врага и поджигает всех задетых на 1,2 с." },
+      color: "#ffa057", burnDamage: 4, detail: "Летит в ближайшего врага — взрывается по области и поджигает задетых." },
     { id: "ring", name: "Кольцо огня", god: "Игнис", target: "self", damage: 10, interval: 2.2, area: 134, reach: 134,
-      color: "#ff9141", detail: "Оставляет на месте героя огненную зону. Наносит урон трижды за 1 с." },
+      color: "#ff9141", detail: "Создаёт вокруг героя пылающее кольцо, которое трижды обжигает всех рядом." },
     { id: "sphere", name: "Водяная сфера", god: "Нерея", target: "near", damage: 26, interval: 1.3, area: 54, reach: 290,
-      color: "#76caff", attackSlow: 1.5, detail: "Бьёт по ближайшему врагу и соседям. Замедляет подготовку их атак на 40% на 1,5 с." },
+      color: "#76caff", attackSlow: 1.5, detail: "Бьёт по ближайшему врагу и соседям, замедляя их атаки." },
     { id: "whirlpool", name: "Водоворот", god: "Нерея", target: "group", damage: 31, interval: 2.8, area: 109, reach: 355,
-      color: "#69d8ed", moveSlow: 1.6, detail: "Накрывает плотную группу. Задетые враги движутся на 45% медленнее в течение 1,6 с." },
+      color: "#69d8ed", moveSlow: 1.6, detail: "Накрывает скопление врагов — наносит урон и сильно замедляет их шаг." },
     { id: "boulder", name: "Каменная глыба", god: "Терра", target: "strong", damage: 51, interval: 2.4, area: 58, reach: 310,
-      color: "#e3b888", stun: .48, detail: "Бьёт по врагу с наибольшим текущим HP и оглушает его и соседей." },
+      color: "#e3b888", stun: .48, detail: "Падает на самого крепкого врага, оглушая его и соседей." },
     { id: "quake", name: "Землетрясение", god: "Терра", target: "self", damage: 33, interval: 3.1, area: 158, reach: 158,
-      color: "#e4bd8b", stun: .72, detail: "Наносит урон и оглушает врагов вокруг героя. Боссы оглушаются ненадолго." },
+      color: "#e4bd8b", stun: .72, detail: "Сотрясает землю вокруг героя — ранит и оглушает толпу (боссов ненадолго)." },
     { id: "blade", name: "Воздушный клинок", god: "Зефир", target: "near", damage: 23, interval: 1.1, area: 43, reach: 330,
-      color: "#ddffe1", push: 52, detail: "Бьёт по ближайшему врагу и соседям, отталкивая их от героя." },
+      color: "#ddffe1", push: 52, detail: "Режет ближайшего врага и соседей лезвием ветра, отталкивая их назад." },
     { id: "tornado", name: "Торнадо", god: "Зефир", target: "group", damage: 40, interval: 3.6, area: 124, reach: 330,
-      color: "#bdedd9", push: 85, detail: "Бьёт по плотной группе и разбрасывает врагов от центра. Боссы устойчивы к толчку." },
+      color: "#bdedd9", push: 85, detail: "Врывается в толпу вихрем — наносит урон и разбрасывает врагов в стороны." },
     { id: "ignis_meteor_shower_icon", name: "Метеоритный дождь", god: "Игнис", target: "group", damage: 18, interval: 4.2, area: 94, reach: 350,
-      delay: .45, pulses: 3, period: .28, fx: "meteor", detail: "После предупреждения три метеорита подряд падают на плотную группу." },
+      delay: .45, pulses: 3, period: .28, fx: "meteor", detail: "Обрушивает три метеорита подряд на плотную группу врагов." },
     { id: "ignis_fire_blades_icon", name: "Огненные клинки", god: "Игнис", target: "self", shape: "orbit", damage: 13, interval: 2.9, area: 116, reach: 116,
-      pulses: 3, period: .32, burnDamage: 2, fx: "slash", detail: "Три клинка вращаются вокруг героя, трижды поражают врагов на орбите и поджигают их." },
+      pulses: 3, period: .32, burnDamage: 2, fx: "slash", detail: "Три огненных клинка кружат вокруг героя, рубят врагов рядом и поджигают их." },
     { id: "ignis_phoenix_icon", name: "Феникс", god: "Игнис", target: "summon", damage: 18, interval: 5.2, area: 64, reach: 320,
-      pulses: 3, period: .85, burnDamage: 3, fx: "fire", detail: "На 2,55 с призывает Феникса. Тот трижды атакует ближайших к себе врагов и поджигает их." },
+      pulses: 3, period: .85, burnDamage: 3, fx: "fire", detail: "Призывает Феникса: он трижды атакует ближайших врагов и поджигает их." },
     { id: "ignis_fire_trail_icon", name: "Огненный след", god: "Игнис", target: "trail", damage: 12, interval: 1.65, area: 65, reach: 100,
-      pulses: 3, period: .42, fx: "fire", detail: "При движении оставляет за героем горящий участок, который наносит урон трижды." },
+      pulses: 3, period: .42, fx: "fire", detail: "На бегу оставляет за героем горящий след, который обжигает преследователей." },
     { id: "ignis_volcano_icon", name: "Вулкан", god: "Игнис", target: "random", damage: 15, interval: 3.9, area: 87, reach: 340,
-      delay: .28, pulses: 3, period: .46, burnDamage: 3, fx: "fire", detail: "У случайного врага трижды извергается вулкан и поджигает задетых." },
+      delay: .28, pulses: 3, period: .46, burnDamage: 3, fx: "fire", detail: "Открывает под случайным врагом вулкан — три извержения подряд с поджогом." },
     { id: "ignis_fire_breath_icon", name: "Огненное дыхание", god: "Игнис", target: "near", shape: "cone", width: .56, damage: 34, interval: 2.45, area: 170, reach: 170,
-      burnDamage: 4, fx: "fire", detail: "Обдаёт конусом огня в сторону ближайшего врага и поджигает задетых." },
+      burnDamage: 4, fx: "fire", detail: "Выдыхает широкий конус пламени в ближайшего врага и поджигает всех в огне." },
     { id: "nerea_tidal_wave_icon", name: "Приливная волна", god: "Нерея", target: "near", shape: "line", width: 58, damage: 30, interval: 2.6, area: 240, reach: 240,
-      moveSlow: 1.4, fx: "water", detail: "Прокатывает широкую волну в сторону ближайшего врага и замедляет движение всех задетых." },
+      moveSlow: 1.4, fx: "water", detail: "Пускает широкую волну в ближайшего врага — ранит и замедляет всех на пути." },
     { id: "nerea_orbital_drops_icon", name: "Орбитальные капли", god: "Нерея", target: "self", shape: "orbit", damage: 11, interval: 2.5, area: 115, reach: 115,
-      pulses: 3, period: .32, attackSlow: 1.4, fx: "water", detail: "Три капли вращаются вокруг героя, трижды поражают врагов на орбите и замедляют их атаки." },
+      pulses: 3, period: .32, attackSlow: 1.4, fx: "water", detail: "Три водяные капли кружат вокруг героя, бьют врагов рядом и замедляют их атаки." },
     { id: "nerea_water_elemental_icon", name: "Водный элементаль", god: "Нерея", target: "summon", damage: 18, interval: 5.2, area: 60, reach: 275,
-      pulses: 3, period: .85, moveSlow: 1.2, fx: "water", detail: "На 2,55 с призывает элементаля. Тот трижды атакует ближайших к себе врагов и замедляет их." },
+      pulses: 3, period: .85, moveSlow: 1.2, fx: "water", detail: "Призывает водного элементаля: он трижды бьёт врагов рядом и замедляет их." },
     { id: "nerea_geyser_icon", name: "Гейзер", god: "Нерея", target: "group", damage: 32, interval: 3.2, area: 77, reach: 350,
-      delay: .45, attackSlow: 2, fx: "geyser", detail: "После предупреждения бьёт фонтаном под плотной группой и замедляет её атаки." },
+      delay: .45, attackSlow: 2, fx: "geyser", detail: "Пробивает гейзер под скоплением врагов — наносит урон и замедляет их атаки." },
     { id: "nerea_water_whip_icon", name: "Водяной хлыст", god: "Нерея", target: "strong", shape: "line", width: 27, damage: 38, interval: 2.25, area: 232, reach: 232,
-      attackSlow: 1.65, fx: "water", detail: "Бьёт узкой полосой к врагу с наибольшим текущим HP и замедляет атаки всех задетых." },
-    { id: "nerea_healing_rain_icon", name: "Исцеляющий дождь", god: "Нерея", target: "self", damage: 10, interval: 5.2, area: 130, reach: 130,
-      pulses: 3, period: .5, heal: 2, fx: "rain", detail: "Трижды бьёт по области вокруг точки применения. Каждый дождевой удар по врагам восстанавливает герою до 2 HP." },
+      attackSlow: 1.65, fx: "water", detail: "Хлещет водяным кнутом до самого крепкого врага и замедляет атаки всех на линии." },
+    { id: "nerea_healing_rain_icon", name: "Исцеляющий дождь", god: "Нерея", target: "self", damage: 14, interval: 4.8, area: 134, reach: 134,
+      pulses: 3, period: .48, heal: 2.5, fx: "rain", detail: "Проливает дождь вокруг героя: трижды ранит врагов и лечит героя при попадании." },
     { id: "terra_stone_spikes_icon", name: "Каменные шипы", god: "Терра", target: "near", shape: "line", width: 39, damage: 35, interval: 2.85, area: 194, reach: 194,
-      delay: .22, stun: .44, fx: "spikes", detail: "После короткой задержки поднимает линию шипов к ближайшему врагу и оглушает задетых." },
+      delay: .22, stun: .44, fx: "spikes", detail: "Поднимает линию каменных шипов к ближайшему врагу и оглушает всех на пути." },
     { id: "terra_orbital_stones_icon", name: "Орбитальные булыжники", god: "Терра", target: "self", shape: "orbit", damage: 14, interval: 3.1, area: 121, reach: 121,
-      pulses: 3, period: .32, stun: .20, fx: "stone", detail: "Три камня вращаются вокруг героя. Трижды бьют по врагам на орбите и ненадолго оглушают их." },
+      pulses: 3, period: .32, stun: .20, fx: "stone", detail: "Три булыжника вращаются вокруг героя, бьют врагов рядом и коротко оглушают их." },
     { id: "terra_lesser_golem_icon", name: "Малый голем", god: "Терра", target: "summon", damage: 24, interval: 5.45, area: 70, reach: 128,
-      pulses: 3, period: .85, stun: .34, fx: "stone", detail: "На 2,55 с призывает голема. Тот трижды бьёт ближайших к себе врагов и оглушает их." },
+      pulses: 3, period: .85, stun: .34, fx: "stone", detail: "Призывает малого голема: он трижды сокрушает врагов вокруг себя с оглушением." },
     { id: "terra_stone_hail_icon", name: "Каменный град", god: "Терра", target: "group", damage: 20, interval: 3.8, area: 105, reach: 335,
-      delay: .38, pulses: 2, period: .4, stun: .28, fx: "stone", detail: "После предупреждения дважды обрушивает камни на плотную группу и ненадолго оглушает её." },
+      delay: .38, pulses: 2, period: .4, stun: .28, fx: "stone", detail: "Дважды осыпает плотную группу камнями с неба и ненадолго оглушает врагов." },
     { id: "terra_shockwave_icon", name: "Ударная волна", god: "Терра", target: "self", shape: "wave", damage: 35, interval: 3.45, area: 188, reach: 188,
-      pulses: 3, period: .17, stun: .45, fx: "stone", detail: "От героя расходится волна, которая задевает каждого врага на пути один раз и оглушает его." },
+      pulses: 3, period: .17, stun: .45, fx: "stone", detail: "Пускает от героя каменную волну, которая пробивает и оглушает врагов вокруг." },
     { id: "terra_stone_hammer_icon", name: "Каменный молот", god: "Терра", target: "strong", damage: 65, interval: 3.5, area: 49, reach: 300,
-      delay: .32, stun: .85, fx: "hammer", detail: "После короткой задержки тяжело бьёт по месту, где стоял враг с наибольшим текущим HP, и оглушает задетых." },
+      delay: .32, stun: .85, fx: "hammer", detail: "Тяжёлым ударом молота бьёт по самому крепкому врагу и надолго оглушает его." },
     { id: "zephyr_wind_gust_icon", name: "Порыв ветра", god: "Зефир", target: "near", shape: "cone", width: .69, damage: 25, interval: 2.4, area: 174, reach: 174,
-      push: 98, pushFromHero: true, fx: "wind", detail: "Толкает врагов в широком конусе в сторону ближайшей цели, расчищая проход." },
+      push: 98, pushFromHero: true, fx: "wind", detail: "Сметает врагов широким порывом ветра, отбрасывая их и расчищая путь." },
     { id: "zephyr_orbital_feathers_icon", name: "Орбитальные перья", god: "Зефир", target: "self", shape: "orbit", damage: 11, interval: 2.7, area: 116, reach: 116,
-      pulses: 3, period: .32, push: 26, pushFromHero: true, fx: "slash", detail: "Три пера вращаются вокруг героя, трижды бьют по врагам на орбите и отталкивают их." },
+      pulses: 3, period: .32, push: 26, pushFromHero: true, fx: "slash", detail: "Три острых пера кружат вокруг героя, режут и отталкивают врагов рядом." },
     { id: "zephyr_air_spirit_icon", name: "Воздушный дух", god: "Зефир", target: "summon", damage: 17, interval: 5.1, area: 69, reach: 315,
-      pulses: 3, period: .85, push: 55, fx: "wind", detail: "На 2,55 с призывает духа. Тот трижды атакует ближайших к себе врагов, разбрасывая их." },
+      pulses: 3, period: .85, push: 55, fx: "wind", detail: "Призывает воздушного духа: он трижды бьёт врагов поблизости и разбрасывает их." },
     { id: "zephyr_vortex_trail_icon", name: "Вихревой след", god: "Зефир", target: "trail", damage: 10, interval: 2.25, area: 74, reach: 115,
-      pulses: 3, period: .38, push: 42, fx: "wind", detail: "При движении оставляет за героем вихрь. Он трижды наносит урон и отталкивает преследователей." },
+      pulses: 3, period: .38, push: 42, fx: "wind", detail: "На бегу оставляет позади вихрь, который ранит и отбрасывает преследователей." },
     { id: "zephyr_air_volley_icon", name: "Воздушный залп", god: "Зефир", target: "near", shape: "volley", width: 17, damage: 31, interval: 2.1, area: 260, reach: 260,
-      push: 42, pushFromHero: true, fx: "slash", detail: "Выпускает веером три воздушных лезвия. Залп поражает каждого врага один раз и отталкивает его." },
+      push: 42, pushFromHero: true, fx: "slash", detail: "Выпускает веер из трёх воздушных лезвий, пробивая и отталкивая врагов." },
     { id: "zephyr_cutting_storm_icon", name: "Режущая буря", god: "Зефир", target: "group", damage: 15, interval: 4.1, area: 112, reach: 355,
-      pulses: 3, period: .43, push: 40, fx: "wind", detail: "Создаёт в плотной группе бурю, которая трижды режет и отталкивает врагов от центра." },
+      pulses: 3, period: .43, push: 40, fx: "wind", detail: "Поднимает в толпе режущую бурю — трижды рубит и раскидывает врагов от центра." },
+    // Premium Pantheon: FROST (Ice) — strong CC/freeze, tuned to ~14.5 base DPS
+    { id: "frost_ice_shard", name: "Ледяное копьё", god: "Фрост", premiumGod: "frost", target: "near", shape: "line", width: 32, damage: 28, interval: 1.65, area: 250, reach: 250,
+      color: "#8ceeff", moveSlow: 1.8, freeze: .55, fx: "ice", detail: "Пронзает врагов на линии ледяным копьём, замедляя и подмораживая их." },
+    { id: "frost_blizzard_nova", name: "Ледяная нова", god: "Фрост", premiumGod: "frost", target: "self", damage: 26, interval: 2.9, area: 155, reach: 155,
+      color: "#8ceeff", moveSlow: 2.0, freeze: .85, fx: "ice", detail: "Расходится кольцом стужи вокруг героя, замораживая ближайших врагов." },
+    { id: "frost_icicle_rain", name: "Дождь сосулек", god: "Фрост", premiumGod: "frost", target: "group", damage: 18, interval: 3.7, area: 108, reach: 350,
+      color: "#8ceeff", delay: .36, pulses: 3, period: .28, moveSlow: 1.6, fx: "ice", detail: "Трижды обрушивает град острых сосулек на плотную группу врагов." },
+    { id: "frost_orbital_crystals", name: "Орбитальные кристаллы", god: "Фрост", premiumGod: "frost", target: "self", shape: "orbit", damage: 13, interval: 2.8, area: 118, reach: 118,
+      color: "#8ceeff", pulses: 3, period: .32, moveSlow: 1.4, fx: "ice", detail: "Три ледяных кристалла кружат вокруг героя, режут и замедляют врагов рядом." },
+    { id: "frost_ice_golem", name: "Ледяной голем", god: "Фрост", premiumGod: "frost", target: "summon", damage: 22, interval: 5.2, area: 72, reach: 280,
+      color: "#8ceeff", pulses: 3, period: .85, freeze: .65, fx: "ice", detail: "Призывает духа льда: он трижды атакует врагов поблизости и замораживает их." },
+    { id: "frost_frozen_path", name: "Ледяной след", god: "Фрост", premiumGod: "frost", target: "trail", damage: 11, interval: 1.85, area: 70, reach: 105,
+      color: "#8ceeff", pulses: 3, period: .42, moveSlow: 2.0, fx: "ice", detail: "Оставляет за героем замёрзшую тропу, которая ранит и тормозит преследователей." },
+    { id: "frost_glacier_spike", name: "Ледниковый шип", god: "Фрост", premiumGod: "frost", target: "strong", damage: 52, interval: 3.0, area: 68, reach: 325,
+      color: "#8ceeff", delay: .28, freeze: 1.1, fx: "ice", detail: "Пробивает глыбу льда под самым крепким врагом и надолго замораживает его." },
+    { id: "frost_breath", name: "Морозное дыхание", god: "Фрост", premiumGod: "frost", target: "near", shape: "cone", width: .62, damage: 29, interval: 2.45, area: 175, reach: 175,
+      color: "#8ceeff", moveSlow: 2.2, freeze: .55, fx: "ice", detail: "Обдаёт конусом ледяного ветра, замедляя и замораживая врагов впереди." },
+    // Premium Pantheon: VOLT (Lightning) — high crit lightning, tuned to ~16.0 base DPS
+    { id: "volt_chain_lightning", name: "Цепная молния", god: "Вольт", premiumGod: "volt", target: "near", shape: "line", width: 40, damage: 26, interval: 1.60, area: 260, reach: 260,
+      color: "#ffe466", critBonus: .22, fx: "volt", detail: "Пробивает ближайших врагов разрядом молнии с повышенным шансом крита." },
+    { id: "volt_thunder_ring", name: "Кольцо грома", god: "Вольт", premiumGod: "volt", target: "self", damage: 12, interval: 2.55, area: 145, reach: 145,
+      color: "#ffe466", pulses: 3, period: .34, critBonus: .16, fx: "volt", detail: "Окружает героя электрическим кольцом, которое трижды бьёт током всех рядом." },
+    { id: "volt_lightning_strike", name: "Удар молнии", god: "Вольт", premiumGod: "volt", target: "strong", damage: 52, interval: 2.95, area: 64, reach: 360,
+      color: "#ffe466", delay: .24, stun: .36, critBonus: .25, fx: "volt", detail: "Бьёт громовым разрядом с неба по самому крепкому врагу и оглушает его." },
+    { id: "volt_orbital_sparks", name: "Орбитальные искры", god: "Вольт", premiumGod: "volt", target: "self", shape: "orbit", damage: 12, interval: 2.65, area: 118, reach: 118,
+      color: "#ffe466", pulses: 3, period: .30, critBonus: .20, fx: "volt", detail: "Три шаровые искры вращаются вокруг героя и бьют врагов критическими разрядами." },
+    { id: "volt_storm_elemental", name: "Грозовой дух", god: "Вольт", premiumGod: "volt", target: "summon", damage: 20, interval: 5.1, area: 72, reach: 310,
+      color: "#ffe466", pulses: 3, period: .82, critBonus: .22, fx: "volt", detail: "Призывает духа бури: он трижды бьёт молниями по ближайшим врагам." },
+    { id: "volt_electric_trail", name: "Электрослед", god: "Вольт", premiumGod: "volt", target: "trail", damage: 11, interval: 1.85, area: 68, reach: 105,
+      color: "#ffe466", pulses: 3, period: .38, critBonus: .16, fx: "volt", detail: "На бегу оставляет искрящийся след, бьющий током преследователей." },
+    { id: "volt_ball_lightning", name: "Шаровая молния", god: "Вольт", premiumGod: "volt", target: "group", damage: 29, interval: 3.3, area: 105, reach: 350,
+      color: "#ffe466", pulses: 2, period: .36, critBonus: .22, fx: "volt", detail: "Взрывается в плотной группе врагов шаровой молнией с высоким критом." },
+    { id: "volt_thunder_nova", name: "Громовая вспышка", god: "Вольт", premiumGod: "volt", target: "self", shape: "wave", damage: 24, interval: 3.5, area: 192, reach: 192,
+      color: "#ffe466", pulses: 3, period: .16, stun: .30, critBonus: .18, fx: "volt", detail: "Пускает во все стороны громовую волну, оглушая и пробивая врагов током." },
   ];
   const PASSIVES = [
-    { id: "damage", icon: "stat_damage", name: "Урон", amount: .10, label: "к урону", percent: true },
-    { id: "speed", icon: "stat_movement", name: "Скорость движения", amount: .05, label: "к скорости", percent: true },
-    { id: "haste", icon: "stat_attack_speed", name: "Скорость атаки", amount: .08, label: "к скорости атаки", percent: true },
-    { id: "maxHp", icon: "stat_hp", name: "Здоровье", amount: 14, label: "к максимуму и текущему HP" },
-    { id: "magnet", icon: "stat_magnetism", name: "Магнетизм", amount: 18, label: "к радиусу сбора" },
-    { id: "armor", icon: "stat_armor", name: "Броня", amount: 2, label: "к броне" },
-    { id: "critChance", icon: "stat_crit_chance", name: "Шанс крита", amount: .025, unit: " п.п.", label: "к шансу критического удара" },
-    { id: "critDamage", icon: "stat_crit_damage", name: "Урон крита", amount: .15, unit: " п.п.", label: "к множителю критического урона" },
-    { id: "projectiles", icon: "stat_projectiles", name: "Снаряды", amount: 1, integer: true, ranged: true, label: "снарядов основного оружия" },
-    { id: "pierce", icon: "stat_pierce", name: "Пробитие", amount: 1, integer: true, ranged: true, label: "пробития основного оружия" },
-    { id: "cdBoost", icon: "stat_cooldown", name: "Перезарядка", amount: .025, unit: " п.п.", runStat: true, label: "к сокращению перезарядки активки" },
-    { id: "area", icon: "stat_area", name: "Радиус", amount: .05, label: "к размеру атак и областей", percent: true },
-    { id: "duration", icon: "stat_duration", name: "Длительность", amount: .08, label: "к длительности призывов, контроля и Бастиона", percent: true },
-    { id: "projectileSpeed", icon: "stat_projectile_speed", name: "Скорость снарядов", amount: .10, ranged: true, label: "к скорости снарядов основного оружия", percent: true },
-    { id: "regen", icon: "stat_regeneration", name: "Регенерация", amount: .35, label: "HP в секунду" },
-    { id: "dodge", icon: "stat_dodge", name: "Уклонение", amount: .02, unit: " п.п.", label: "к шансу уклонения" },
-    { id: "lifesteal", icon: "stat_lifesteal", name: "Вампиризм", amount: .006, label: "нанесённого урона восстанавливается как HP", percent: true },
-    { id: "luck", icon: "stat_luck", name: "Удача", amount: .12, runStat: true, label: "к удаче при выборе редкости пассивок", percent: true },
-    { id: "xpBoost", icon: "stat_xp", name: "Опыт", amount: .08, runStat: true, label: "к получаемому XP", percent: true },
-    { id: "goldBoost", icon: "stat_greed", name: "Золото", amount: .10, runStat: true, label: "к итоговому золоту", percent: true },
+    { id: "damage", icon: "stat_damage", name: "Урон", amount: .10, label: "к урону всех атак", percent: true },
+    { id: "speed", icon: "stat_movement", name: "Скорость движения", amount: .05, label: "к скорости бега", percent: true },
+    { id: "haste", icon: "stat_attack_speed", name: "Скорость атаки", amount: .08, label: "к скорости всех атак", percent: true },
+    { id: "maxHp", icon: "stat_hp", name: "Здоровье", amount: 14, label: "к запасу здоровья (сразу лечит)" },
+    { id: "magnet", icon: "stat_magnetism", name: "Магнетизм", amount: 18, label: "к радиусу сбора кристаллов" },
+    { id: "armor", icon: "stat_armor", name: "Броня", amount: 2, label: "к броне (снижает входящий урон)" },
+    { id: "critChance", icon: "stat_crit_chance", name: "Шанс крита", amount: .025, percent: true, label: "к шансу критического удара" },
+    { id: "critDamage", icon: "stat_crit_damage", name: "Урон крита", amount: .15, percent: true, label: "к силе критического удара" },
+    { id: "projectiles", icon: "stat_projectiles", name: "Снаряды", amount: 1, integer: true, ranged: true, label: "доп. снаряд для оружия" },
+    { id: "pierce", icon: "stat_pierce", name: "Пробитие", amount: 1, integer: true, ranged: true, label: "враг насквозь для оружия" },
+    { id: "cdBoost", icon: "stat_cooldown", name: "Перезарядка", amount: .025, percent: true, runStat: true, label: "быстрее перезарядка активки" },
+    { id: "area", icon: "stat_area", name: "Радиус", amount: .05, label: "к радиусу атак и взрывов", percent: true },
+    { id: "duration", icon: "stat_duration", name: "Длительность", amount: .08, label: "к длительности эффектов и призывов", percent: true },
+    { id: "projectileSpeed", icon: "stat_projectile_speed", name: "Скорость снарядов", amount: .10, ranged: true, label: "к скорости полёта снарядов", percent: true },
+    { id: "regen", icon: "stat_regeneration", name: "Регенерация", amount: .35, label: "здоровья в секунду" },
+    { id: "dodge", icon: "stat_dodge", name: "Уклонение", amount: .02, percent: true, label: "к шансу увернуться от удара" },
+    { id: "lifesteal", icon: "stat_lifesteal", name: "Вампиризм", amount: .006, label: "от урона возвращается в здоровье", percent: true },
+    { id: "luck", icon: "stat_luck", name: "Удача", amount: .12, runStat: true, label: "к удаче (выше редкость наград)", percent: true },
+    { id: "xpBoost", icon: "stat_xp", name: "Опыт", amount: .08, runStat: true, label: "к получаемому опыту", percent: true },
+    { id: "goldBoost", icon: "stat_greed", name: "Золото", amount: .10, runStat: true, label: "к золоту за забег", percent: true },
   ];
   const MECHANICAL = [
-    { id: "execute", icon: "passive_boss_damage", name: "Охотник на боссов", amount: 0.09, label: "урона по боссам", percent: true },
-    { id: "first_hit", name: "Первый удар", amount: 0.12, label: "урона по целям с полным HP", percent: true },
-    { id: "ricochet", icon: "passive_ricochet", name: "Рикошет", amount: .075, unit: " п.п.", ranged: true, label: "к шансу одного рикошета снаряда при попадании" },
-    { id: "killBlast", icon: "passive_kill_blast", name: "Взрыв при убийстве", amount: .04, unit: " п.п.", label: "к шансу взрыва на месте убитого врага" },
-    { id: "critHeal", icon: "passive_crit_heal", name: "Лечение при крите", amount: .65, label: "HP при критическом попадании" },
-    { id: "frozenDamage", icon: "passive_frozen_damage", name: "Урон замороженным", amount: .15, label: "урона по врагам, замороженным песочными часами", percent: true },
-    { id: "summonDamage", icon: "passive_summon_damage", name: "Усиление призывов", amount: .12, label: "к урону призванных существ", percent: true },
-    { id: "knockback", icon: "passive_knockback", name: "Отталкивание", amount: 4, label: "ед. отталкивания при нанесении урона" },
+    { id: "execute", icon: "passive_boss_damage", name: "Охотник на боссов", amount: 0.09, label: "урона по мини-боссам и боссам", percent: true },
+    { id: "first_hit", name: "Первый удар", amount: 0.12, label: "урона по врагам с полным здоровьем", percent: true },
+    { id: "ricochet", icon: "passive_ricochet", name: "Рикошет", amount: .075, percent: true, ranged: true, label: "к шансу отскока снаряда в соседа" },
+    { id: "killBlast", icon: "passive_kill_blast", name: "Взрыв при убийстве", amount: .04, percent: true, label: "к шансу взрыва убитого врага" },
+    { id: "critHeal", icon: "passive_crit_heal", name: "Лечение при крите", amount: .65, label: "здоровья за каждый крит" },
+    { id: "frozenDamage", icon: "passive_frozen_damage", name: "Урон замороженным", amount: .15, label: "урона по замороженным врагам", percent: true },
+    { id: "summonDamage", icon: "passive_summon_damage", name: "Усиление призывов", amount: .12, label: "к урону всех призывов", percent: true },
+    { id: "knockback", icon: "passive_knockback", name: "Отталкивание", amount: 4, label: "к силе отталкивания врагов" },
     { id: "eliteDamage", icon: "passive_elite_damage", name: "Урон элите", amount: .13, label: "урона по элитным врагам", percent: true },
-    { id: "lowHpDamage", icon: "passive_low_hp_damage", name: "Бонус при низком HP", amount: .12, label: "урона при 35% здоровья и ниже", percent: true },
-    { id: "periodicShield", icon: "passive_periodic_shield", name: "Периодический щит", amount: 5, label: "к запасу щита, который обновляется каждые 14 с" },
+    { id: "lowHpDamage", icon: "passive_low_hp_damage", name: "Бонус при низком здоровье", amount: .12, label: "урона, когда здоровья меньше 35%", percent: true },
+    { id: "periodicShield", icon: "passive_periodic_shield", name: "Периодический щит", amount: 5, label: "к щиту, который обновляется каждые 14 сек." },
   ];
   const PASSIVE_CATALOG = [...PASSIVES, ...MECHANICAL];
   const PASSIVE_CAPS = { critChance: .95, dodge: .65, cdBoost: .65, ricochet: 1, killBlast: 1,
@@ -185,20 +247,20 @@
     final: [0, 0, 0, 0, 60, 30, 10],
   };
   const FOES = {
-    slime: { name: "Слизень", radius: 11, hp: 36, speed: 73, damage: 14, xp: 1 },
-    wolf: { name: "Волк", radius: 10, hp: 39, speed: 120, damage: 17, xp: 1 },
-    golem: { name: "Голем", radius: 17, hp: 110, speed: 54, damage: 24, xp: 5 },
-    shooter: { name: "Гриб-стрелок", radius: 12, hp: 51, speed: 65, damage: 16, xp: 5 },
-    bomb: { name: "Взрывной гриб", radius: 12, hp: 47, speed: 92, damage: 28, xp: 5 },
-    witch: { name: "Лесная ведьма", radius: 13, hp: 88, speed: 62, damage: 22, xp: 5 },
-    spirit: { name: "Дух леса", radius: 12, hp: 79, speed: 85, damage: 16, xp: 5 },
-    fairy: { name: "Заражённая фея", radius: 11, hp: 69, speed: 78, damage: 15, xp: 5 },
-    boar: { name: "Кабан", radius: 15, hp: 91, speed: 89, damage: 23, xp: 5 },
-    beetle: { name: "Жук", radius: 8, hp: 26, speed: 105, damage: 11, xp: 1 },
-    king: { name: "Король слизней", radius: 31, hp: 760, speed: 70, damage: 32, xp: 25, kind: "mini" },
-    alpha: { name: "Альфа-волк", radius: 28, hp: 980, speed: 102, damage: 35, xp: 25, kind: "mini" },
-    colossus: { name: "Грибной колосс", radius: 33, hp: 1280, speed: 62, damage: 39, xp: 25, kind: "mini" },
-    ent: { name: "Древний энт", radius: 46, hp: 3400, speed: 56, damage: 44, xp: 25, kind: "final" },
+    slime: { name: "Слизень", radius: 11, hp: 30, speed: 71, damage: 11, xp: 1 },
+    wolf: { name: "Волк", radius: 10, hp: 34, speed: 114, damage: 14, xp: 1 },
+    golem: { name: "Голем", radius: 17, hp: 96, speed: 54, damage: 20, xp: 5 },
+    shooter: { name: "Гриб-стрелок", radius: 12, hp: 46, speed: 64, damage: 13, xp: 5 },
+    bomb: { name: "Взрывной гриб", radius: 12, hp: 42, speed: 90, damage: 24, xp: 5 },
+    witch: { name: "Лесная ведьма", radius: 13, hp: 80, speed: 62, damage: 18, xp: 5 },
+    spirit: { name: "Дух леса", radius: 12, hp: 72, speed: 83, damage: 14, xp: 5 },
+    fairy: { name: "Заражённая фея", radius: 11, hp: 62, speed: 76, damage: 13, xp: 5 },
+    boar: { name: "Кабан", radius: 15, hp: 82, speed: 86, damage: 19, xp: 5 },
+    beetle: { name: "Жук", radius: 8, hp: 22, speed: 102, damage: 9, xp: 1 },
+    king: { name: "Король слизней", radius: 31, hp: 720, speed: 68, damage: 28, xp: 25, kind: "mini" },
+    alpha: { name: "Альфа-волк", radius: 28, hp: 920, speed: 98, damage: 32, xp: 25, kind: "mini" },
+    colossus: { name: "Грибной колосс", radius: 33, hp: 1200, speed: 60, damage: 35, xp: 25, kind: "mini" },
+    ent: { name: "Древний энт", radius: 46, hp: 3600, speed: 56, damage: 42, xp: 25, kind: "final" },
   };
   const POOLS = WAVES.map(w => w.pool);
   const SPAWN = { x: 30.5 * TILE, y: 21.5 * TILE };
@@ -206,7 +268,12 @@
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const title = id => AUTO.find(attack => attack.id === id).name;
-  const xpAt = level => Math.round(6 + level * 2.8 + Math.pow(level - 1, 1.38));
+  // Front-load the first two choices, then spread out late interruptions.
+  function xpAt(level) {
+    if (level <= 2) return level === 1 ? 6 : 9;
+    const base = 6 + level * 2.8 + Math.pow(level - 1, 1.38);
+    return Math.round(base * (1 + clamp((level - 12) / 80, 0, .28)));
+  }
   function runProgress(run) {
     const timePart = run.elapsed / Math.max(1, run.stage.time);
     const killBonus = Math.min(.22, run.kills / Math.max(60, run.stage.time * 1.15));
@@ -601,7 +668,9 @@
   }
 
   function profile() {
-    return { version: 1, gold: 0, wins: 0, runs: 0, kills: 0, difficulty: 0, active: 1, heroActive: { archer: 1, mage: 1, druid: 1 },
+    return { version: 1, gold: 0, wins: 0, runs: 0, kills: 0, difficulty: 0, active: 1,
+      heroActive: { archer: 1, mage: 1, druid: 1, berserker: 1, assassin: 1, necromancer: 1 },
+      premiumHeroes: {}, premiumGods: {}, achievements: {}, records: {kills:0,level:0,damage:0,gold:0},
       upgrades: { maxHp: 0, damage: 0, haste: 0, speed: 0, xp: 0, armor: 0, magnet: 0, gold: 0, cooldown: 0, luck: 0, reroll: 0 } };
   }
 
@@ -613,7 +682,13 @@
     fresh.difficulty = valid(raw.difficulty, 0, STAGES.length - 1);
     fresh.active = valid(raw.active, 1, 10);
     for (const id of Object.keys(fresh.heroActive)) fresh.heroActive[id] = valid(raw.heroActive?.[id], 1, 10);
+    for (const id of ["berserker", "assassin", "necromancer"]) if (raw.premiumHeroes?.[id]) fresh.premiumHeroes[id] = true;
+    for (const id of ["frost", "volt"]) if (raw.premiumGods?.[id]) fresh.premiumGods[id] = true;
     for (const key of Object.keys(fresh.upgrades)) fresh.upgrades[key] = valid(raw.upgrades?.[key], 0, key === "reroll" ? 5 : 10);
+    for (const key of Object.keys(records)) fresh.records[key] = valid(raw.records?.[key],0,Number.MAX_SAFE_INTEGER);
+    for (const [key,,,earned] of milestones) {
+      if (raw.achievements?.[key] === true || earned(fresh)) fresh.achievements[key] = true;
+    }
     return fresh;
   }
 
@@ -626,11 +701,12 @@
     const weather = pickWeather(location.id, difficulty, clampedHeat);
     return {
       rng, hero, location, stage: STAGES[difficulty], difficulty, heat: clampedHeat, weather,
+      unlockedGods: { ignis: true, nerea: true, terra: true, zephyr: true, frost: !!meta.premiumGods?.frost, volt: !!meta.premiumGods?.volt },
       elapsed: 0, phase: "playing", nextSpawn: 0, miniCount: 0,
       wave: 1, waveName: WAVES[0].name, nextEvent: 68, eventIndex: 0, banner: null,
-      finalSpawned: false, kills: 0, gold: 0, freeRevives: 1, adRevives: 2,
+      finalSpawned: false, revives: 0, incoming: 0, hits: 0, crits: 0, kills: 0, gold: 0, freeRevives: 1, adRevives: 2,
       rerolls: 1 + meta.upgrades.reroll, adRerolls: 3, activeLeft: 0, activeCd: 0, attackCd: 0, bootsUntil: 0, rageUntil: 0,
-      foes: [], pickups: [], chests: [], shots: [], friendlyShots: [], heroEffects: [], pantheonFields: [], warnings: [], flashes: [], cards: [], reward: null,
+      foes: [], pickups: [], chests: [], shots: [], friendlyShots: [], heroEffects: [], pantheonFields: [], warnings: [], flashes: [], cards: [], reward: null, skeletons: [],
       flow: null, nextFlow: 0, claimed: false, totals: {}, auto: {}, passives: {}, weapon: 1, level: 1, xp: 0, goal: xpAt(1), combatHealing: 0,
       activeLevel: hero === "knight" ? meta.active : meta.heroActive?.[hero] ?? 1,
       xpBoost: meta.upgrades.xp * .03 + ((BIOME_MODS[location.id]?.xp ?? 1) - 1),
@@ -638,7 +714,7 @@
       cdBoost: meta.upgrades.cooldown * .01, luck: meta.upgrades.luck * .05, endGold: 0,
       player: { ...PASSIVE_DEFAULTS, ...location.spawn, radius: 13, hp: maxHp, maxHp, shield: 0, guard: 0, damage: meta.upgrades.damage * .03,
         speed: meta.upgrades.speed * .02, haste: meta.upgrades.haste * .02, armor: config.armor + meta.upgrades.armor,
-        magnet: 64 * (1 + .05 * meta.upgrades.magnet), execute: 0, first_hit: 0 },
+        magnet: (hero === "archer" ? 122 : 96) * (1 + .05 * meta.upgrades.magnet), execute: 0, first_hit: 0 },
     };
   }
 
@@ -661,7 +737,8 @@
   }
 
   function passivePool(run, items) {
-    return items.filter(item => (!item.ranged || run.hero !== "knight") && passiveRoom(run, item) > 1e-8)
+    const isMelee = ["knight", "berserker", "assassin"].includes(run.hero);
+    return items.filter(item => (!item.ranged || !isMelee) && passiveRoom(run, item) > 1e-8)
       .map(item => ({ ...item, type: "passive" }));
   }
 
@@ -674,7 +751,7 @@
   function rewardOptions(run, context, count) {
     const owned = Object.keys(run.auto);
     const pools = [
-      owned.length < 6 ? AUTO.filter(a => !run.auto[a.id]).map(a => ({ id: a.id, type: "auto", name: a.name, detail: a.detail })) : [],
+      owned.length < 6 ? AUTO.filter(a => !run.auto[a.id] && (!a.premiumGod || run.unlockedGods?.[a.premiumGod])).map(a => ({ id: a.id, type: "auto", name: a.name, detail: a.detail })) : [],
       owned.filter(id => run.auto[id].level < 10).map(id => ({
         id, type: "auto", name: title(id), detail: "Уровень " + (run.auto[id].level + 1) + " · +18% базового урона",
       })),
@@ -688,7 +765,13 @@
     while (rewards.length < count) {
       const group = weighted(run.rng, weights.map((weight, i) => pools[i].length ? weight : 0));
       const pool = pools[group];
-      const item = choose(run, pool);
+      const item = (group === 0 || group === 1)
+        ? pool[weighted(run.rng, pool.map(entry => {
+            const g = AUTO.find(a => a.id === entry.id)?.god;
+            const aff = godAffinity(run.hero, g);
+            return aff >= 1.3 ? 1.35 : aff > 1 ? 1.15 : aff <= 0.65 ? 0.70 : aff < 1 ? 0.85 : 1;
+          }))]
+        : choose(run, pool);
       pool.splice(pool.indexOf(item), 1);
       const option = { ...item };
       if (item.type === "passive") {
@@ -797,6 +880,7 @@
       speed: base.speed * bm.speed * (1 + progress * .14) * (elite ? 1.08 : 1),
       damage: Math.round(base.damage * stageDmg * (1 + progress * .35) * (elite ? 1.45 : 1)),
       kind: base.kind ?? (elite ? "elite" : "mob"), timer: 1.4 + run.rng() * 1.4, pattern: 0, hit: 0 });
+    if (base.kind === "mini" || base.kind === "final") globalThis.MythfallAudio?.boss();
   }
 
   function triggerWaveEvent(run, view) {
@@ -916,29 +1000,47 @@
     return true;
   }
 
+  const ALL_NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
   function direction(enemy, run) {
     const p = run.player;
+    const grid = run.location.tiles;
     if (shortPath(run, enemy, p)) return p;
     const index = cellOf(enemy.x, enemy.y);
+    const col = index % COLS, row = Math.floor(index / COLS);
     const field = enemy.radius >= 26 ? run.flow.big : run.flow.normal;
-    let next = index;
-    let best = field[index] >= 0 ? field[index] : Infinity;
-    for (const [dx, dy] of NEIGHBORS) {
-      const candidate = index + dy * COLS + dx;
-      const center = tileCenter(candidate);
+    const curVal = field[index] >= 0 ? field[index] : Infinity;
+    let next = index, best = curVal;
+    let escape = -1, escapeBest = Infinity;
+    for (const [dx, dy] of ALL_NEIGHBORS) {
+      const nc = col + dx, nr = row + dy;
+      if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+      const candidate = nr * COLS + nc;
       const value = field[candidate];
-      if (value >= 0 && value < best && canStand(center.x, center.y, enemy.radius, run.location.tiles)) {
-        best = value;
-        next = candidate;
-      }
+      if (value < 0) continue;
+      // Diagonals require both orthogonal corners to be open so mobs don't clip wall corners
+      if (dx && dy && (!grid[row * COLS + nc] || !grid[nr * COLS + col])) continue;
+      const center = tileCenter(candidate);
+      if (!canStand(center.x, center.y, enemy.radius, grid)) continue;
+      const score = value + (dx && dy ? .15 : 0);
+      if (score < best) { best = score; next = candidate; }
+      if (score < escapeBest) { escapeBest = score; escape = candidate; }
     }
     if (next !== index) {
-      const center = tileCenter(index);
       const target = tileCenter(next);
-      if (next % COLS !== index % COLS && Math.abs(center.y - enemy.y) > 4) return { x: enemy.x, y: center.y };
-      if (next % COLS === index % COLS && Math.abs(center.x - enemy.x) > 4) return { x: center.x, y: enemy.y };
+      // Smooth corner steering without rigid 4px stop-and-jitter alignment
+      const center = tileCenter(index);
+      const offX = Math.abs(center.x - enemy.x), offY = Math.abs(center.y - enemy.y);
+      if (next % COLS !== col && Math.floor(next / COLS) === row && offY > 14) {
+        return { x: (enemy.x + target.x) * .5, y: center.y };
+      }
+      if (next % COLS === col && Math.floor(next / COLS) !== row && offX > 14) {
+        return { x: center.x, y: (enemy.y + target.y) * .5 };
+      }
       return target;
     }
+    // Corner escape: if current tile is hugging a wall and no strictly-lower neighbor fits enemy.radius,
+    // step into the best open neighbor with clearance instead of slamming straight into the rock toward p!
+    if (escape >= 0) return tileCenter(escape);
     return enemy.radius >= 26 ? tileCenter(index) : p;
   }
 
@@ -953,11 +1055,12 @@
     p.hp += value;
     flash(run, p.x, p.y, 0, "#9be9a1", .55);
     run.flashes.at(-1).text = "+" + Number(value.toFixed(2));
+    if (value >= 1) globalThis.MythfallAudio?.heal();
   }
 
   function damagePlayer(run, amount, from) {
     const p = run.player;
-    if (p.shield > 0 || run.activeLeft > 0 || run.phase !== "playing") return;
+    if (p.shield > 0 || (run.hero === "knight" && run.activeLeft > 0) || run.phase !== "playing") return;
     if (p.dodge && run.rng() < p.dodge) {
       p.shield = .5;
       flash(run, p.x, p.y - p.radius, 0, "#cad5da", .45);
@@ -974,12 +1077,14 @@
       run.flashes.at(-1).text = "Блок";
       return;
     }
+    run.incoming += Math.min(p.hp, received);
     p.hp = Math.max(0, p.hp - received);
     p.shield = .5;
     p.hitAt = run.elapsed;
     p.lastDamage = received;
     flash(run, p.x, p.y, 24, "#f38b86");
     run.flashes.at(-1).text = "-" + received;
+    globalThis.MythfallAudio?.playerHurt();
     if (from) {
       const d = distance(from, p) || 1;
       move(run, p, (p.x - from.x) / d * 17, (p.y - from.y) / d * 17, 1);
@@ -1002,20 +1107,22 @@
     enemy.push = { vx: Math.cos(angle) * force, vy: Math.sin(angle) * force, left: .2 };
   }
 
-  function hurt(run, enemy, damage, source, elemental = false, directedPush = false) {
+  function hurt(run, enemy, damage, source, elemental = false, directedPush = false, extraCrit = 0) {
     if (enemy.hp <= 0) return;
     const p = run.player;
     // Pantheon elemental status synergies (parameter/condition interactions, no evolutions)
     const isBurning = enemy.burnUntil > run.elapsed;
     const isSlowed = enemy.moveSlowUntil > run.elapsed || enemy.attackSlowUntil > run.elapsed;
     const isStunned = enemy.stunUntil > run.elapsed;
+    const missingHpBonus = run.hero === "berserker" ? (1 - p.hp / Math.max(1, p.maxHp)) * .5 : 0;
     const bonus = 1 + (enemy.kind === "mini" || enemy.kind === "final" ? p.execute : 0)
       + (enemy.hp === enemy.maxHp ? p.first_hit : 0) + (enemy.kind === "elite" ? p.eliteDamage : 0)
       + (enemy.frozenUntil > run.elapsed ? p.frozenDamage : 0)
       + (p.hp <= p.maxHp * .35 ? p.lowHpDamage : 0)
+      + missingHpBonus
       + (isBurning ? .10 : 0)
       + (isStunned ? .20 : 0);
-    const crit = run.rng() < .05 + p.critChance + (isSlowed ? .12 : 0);
+    const crit = run.rng() < .05 + p.critChance + (run.hero === "assassin" ? .15 : 0) + extraCrit + (isSlowed ? .12 : 0);
     const amount = Math.round(damage * HEROES[run.hero].damage * (1 + p.damage) * bonus *
       (elemental && run.hero === "mage" ? 1.15 : 1) * (crit ? 1.65 + p.critDamage : 1));
     const dealt = Math.min(enemy.hp, amount);
@@ -1026,7 +1133,13 @@
     run.combatHealing += dealt * p.lifesteal + (crit ? p.critHeal : 0);
     flash(run, enemy.x, enemy.y - enemy.radius, 0, crit ? "#f3cd71" : "#eeeae0", .48);
     run.flashes.at(-1).text = amount.toString();
-    run.flashes.at(-1).crit = crit;
+    run.hits++;
+    if (crit) run.crits++;
+    const hit = run.flashes.at(-1);
+    hit.crit = crit;
+    hit.lane = (run.hits * 3) % 7 - 3;
+    hit.impactY = enemy.y - enemy.radius * .55;
+    globalThis.MythfallAudio?.hit(crit);
   }
 
   function nearest(run, center, reach, accept = () => true) {
@@ -1053,7 +1166,13 @@
     const hero = HEROES[run.hero];
     const p = run.player;
     if (run.pendingShot && run.elapsed >= run.pendingShot.at) {
-      const { target, angle } = run.pendingShot;
+      // Recheck the archer's aim after drawing the bow. Arrows still fly straight.
+      let { target, angle } = run.pendingShot;
+      if (run.hero === "archer") {
+        if (target.hp <= 0 || distance(p,target)>hero.reach || !clearShot(run,p,target))
+          target = nearest(run,p,hero.reach,foe=>clearShot(run,p,foe)) ?? target;
+        if (target.hp>0) angle=Math.atan2(target.y-p.y,target.x-p.x);
+      }
       const speed = hero.projectileSpeed * (1 + p.projectileSpeed);
       for (let i = 0; i <= p.projectiles; i++) {
         const spread = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * .14;
@@ -1064,6 +1183,7 @@
         });
       }
       run.pendingShot = null;
+      globalThis.MythfallAudio?.shoot(run.hero);
     }
     if (run.attackCd > 0 || run.pendingShot || p.heroCue?.action === "active" && run.elapsed - p.heroCue.started < .5) return;
     const target = nearest(run, p, hero.reach, foe => clearShot(run, p, foe));
@@ -1099,7 +1219,8 @@
         run.flashes.at(-1).impactFx = "mage";
       } else {
         hurt(run, primary, shot.damage, hero.weapon, shot.type === "druid");
-        flash(run, shot.x, shot.y, 18, shot.type === "druid" ? "#8bf299" : "#ffe28a", .16);
+        const hitColor = shot.type === "druid" ? "#8bf299" : shot.type === "necromancer" ? "#52ffbe" : "#ffe28a";
+        flash(run, shot.x, shot.y, shot.type === "necromancer" ? 24 : 18, hitColor, shot.type === "necromancer" ? .20 : .16);
         Object.assign(run.flashes.at(-1), { impactFx: shot.type, angle: shot.angle });
       }
       shot.pierced.add(primary);
@@ -1157,6 +1278,25 @@
       }
     }
     run.heroEffects = run.heroEffects.filter(effect => run.elapsed - effect.started < 4 * ACTIVE_PHASE);
+    if (run.skeletons?.length) {
+      const skelPower = (HEROES.necromancer.summonPower) * (1 + run.player.summonDamage) * (1 + .12 * (run.activeLevel - 1));
+      for (const sk of run.skeletons) {
+        const st = nearest(run, sk, 280);
+        const sg = st ?? run.player;
+        const sd = distance(sk, sg);
+        if (sd > (st ? 28 : 54)) {
+          move(run, sk, (sg.x - sk.x) / sd * 145, (sg.y - sk.y) / sd * 145, dt);
+          sk.facing = sg.x < sk.x ? -1 : 1;
+        }
+        if (st && sd <= 38 && run.elapsed >= sk.nextAttack) {
+          sk.nextAttack = run.elapsed + .88;
+          sk.strikeAt = run.elapsed;
+          hurt(run, st, skelPower, "Скелет");
+          flash(run, st.x, st.y, 18, "#7ef7c8", .22);
+        }
+      }
+      run.skeletons = run.skeletons.filter(sk => run.elapsed < sk.expires);
+    }
     const summon = run.summon;
     if (!summon) return;
     if (run.elapsed >= summon.expires) {
@@ -1188,7 +1328,7 @@
     }
   }
 
-  const PANTHEON_COLORS = { Игнис: "#ff9141", Нерея: "#76caff", Терра: "#e4bd8b", Зефир: "#ddffe1" };
+  const PANTHEON_COLORS = { Игнис: "#ff9141", Нерея: "#76caff", Терра: "#e4bd8b", Зефир: "#ddffe1", Фрост: "#8ceeff", Вольт: "#ffe466" };
   const PANTHEON_FLASH_DURATION = {
     fireball: .42, ring: 1.15, ignis_meteor_shower_icon: .27, ignis_fire_blades_icon: .27,
     ignis_phoenix_icon: .48, ignis_fire_trail_icon: .44, ignis_volcano_icon: .45, ignis_fire_breath_icon: .50,
@@ -1231,7 +1371,7 @@
           !inPantheonArea(enemy, attack, center, facing, area, points, field.inner)) continue;
       field.hit?.add(enemy);
       hit = true;
-      hurt(run, enemy, damage, attack.name, true, !!attack.push);
+      hurt(run, enemy, damage, attack.name, true, !!attack.push, attack.critBonus || 0);
       if (enemy.hp <= 0) continue;
       const resistance = controlResistance(enemy) * (1 + run.player.duration);
       if (attack.burnDamage) {
@@ -1243,6 +1383,7 @@
       }
       if (attack.attackSlow) enemy.attackSlowUntil = Math.max(enemy.attackSlowUntil ?? 0, now + attack.attackSlow * resistance);
       if (attack.moveSlow) enemy.moveSlowUntil = Math.max(enemy.moveSlowUntil ?? 0, now + attack.moveSlow * resistance);
+      if (attack.freeze) enemy.frozenUntil = Math.max(enemy.frozenUntil ?? 0, now + attack.freeze * resistance);
       if (attack.stun) enemy.stunUntil = Math.max(enemy.stunUntil ?? 0, now + attack.stun * resistance);
       if (attack.push) {
         const origin = attack.pushFromHero || attack.id === "blade" ? run.player : center;
@@ -1272,6 +1413,7 @@
     if (attack.shape === "wave") field.inner = area;
     if (attack.id !== "ring" || field.done === 0) {
       pantheonFlash(run, field, center, area, facing, points, PANTHEON_FLASH_DURATION[attack.id] ?? .55);
+      if (field.done === 0) globalThis.MythfallAudio?.pantheon(attack.god);
     }
   }
 
@@ -1298,25 +1440,45 @@
 
   function cast(run, dt, previous) {
     const p = run.player;
-    const attackTime = dt * (run.rageUntil > run.elapsed ? PICKUPS.rage.multiplier : 1);
+    const berserkRage = run.hero === "berserker" && run.activeLeft > 0 ? 2 : 1;
+    const speedFactor = (run.rageUntil > run.elapsed ? PICKUPS.rage.multiplier : 1) * berserkRage;
+    const attackTime = dt * speedFactor;
     run.attackCd -= attackTime;
-    if (run.hero !== "knight") {
+    const isMelee = ["knight", "berserker", "assassin"].includes(run.hero);
+    if (!isMelee) {
       rangedAttack(run);
     } else if (run.attackCd <= 0) {
-      const hero = HEROES.knight;
+      const hero = HEROES[run.hero];
       const reach = hero.reach * (1 + p.area);
       const radius = (hero.reach + 4) * (1 + p.area);
       const target = nearest(run, p, reach);
       if (target) {
         const facing = Math.atan2(target.y - p.y, target.x - p.x);
+        let hitFxCount = 0;
         for (const enemy of run.foes) {
           if (distance(p, enemy) > radius + enemy.radius) continue;
           const angle = Math.atan2(enemy.y - p.y, enemy.x - p.x) - facing;
-          if (Math.cos(angle) >= .02) hurt(run, enemy, hero.power * (1 + .18 * (run.weapon - 1)), hero.weapon);
+          if (Math.cos(angle) >= (run.hero === "berserker" ? -0.15 : .02)) {
+            hurt(run, enemy, hero.power * (1 + .18 * (run.weapon - 1)), hero.weapon);
+            if ((run.hero === "berserker" || run.hero === "assassin") && hitFxCount < 4) {
+              hitFxCount++;
+              flash(run, enemy.x, enemy.y, 20, run.hero === "berserker" ? "#ff8b3d" : "#2ef5c8", .18);
+              Object.assign(run.flashes.at(-1), { impactFx: run.hero, angle: facing + angle });
+            }
+          }
         }
-        flash(run, p.x, p.y, radius, "#e6e9c2", .16);
-        run.flashes.at(-1).arc = facing;
-        run.attackCd = Math.max(.18, hero.interval / (1 + p.haste));
+        const fColor = run.hero === "berserker" ? "#ff7b3b" : run.hero === "assassin" ? "#56f2c8" : "#e6e9c2";
+        run.attackCd = Math.max(.14, hero.interval / (hero.haste * (1 + p.haste)));
+        const cue = { action: "attack", started: run.elapsed, angle: facing };
+        if (run.hero === "berserker") {
+          cue.hand = p.nextAxeHand ?? "left";
+          p.nextAxeHand = cue.hand === "left" ? "right" : "left";
+        }
+        if (cue.hand || run.hero === "assassin") cue.window = run.attackCd / speedFactor;
+        flash(run, p.x, p.y, radius, fColor, cue.window ? Math.min(16 / 42, cue.window) : .18);
+        Object.assign(run.flashes.at(-1),{arc:facing,weaponHero:run.hero,hand:cue.hand,rage:run.hero==="berserker"&&run.activeLeft>0});
+        p.heroCue = cue;
+        globalThis.MythfallAudio?.swing(run.hero === "berserker");
       }
     }
     for (const base of AUTO) {
@@ -1356,7 +1518,8 @@
       if (attack.shape || attack.target === "self" || attack.target === "summon") center = p;
       const summon = attack.target === "summon";
       const summonPower = summon ? 1 + p.summonDamage + (run.hero === "druid" ? .25 : 0) : 1;
-      const damage = attack.damage * (1 + .18 * (item.level - 1)) * summonPower;
+      const affinity = godAffinity(run.hero, attack.god);
+      const damage = attack.damage * (1 + .18 * (item.level - 1)) * summonPower * affinity;
       const started = run.elapsed;
       const pulses = summon ? Math.floor(attack.pulses * (1 + p.duration) + 1e-8) : attack.pulses ?? (attack.id === "ring" ? 3 : 1);
       const field = { x: center.x, y: center.y, attack, facing, started, damage, done: 0, pulses, inner: 0,
@@ -1440,7 +1603,36 @@
       const speed = enemy.speed * (enemy.type === "boar" && d < 170 ? 1.55 : 1) * (enemy.moveSlowUntil > run.elapsed ? .55 : 1);
       if (!stunned && !pushing && !(ranged && d < 185 && shortPath(run, enemy, p))) {
         const factor = enemy.radius + p.radius > d ? .15 : 1;
-        move(run, enemy, (target.x - enemy.x) / vector * speed * factor, (target.y - enemy.y) / vector * speed * factor, dt);
+        let vx = (target.x - enemy.x) / vector * speed * factor;
+        let vy = (target.y - enemy.y) / vector * speed * factor;
+        // Anti-stuck corner slide: if a mob moved < 5px over 0.4s while trying to chase, nudge sideways into open space
+        if (enemy.escapeUntil > run.elapsed) {
+          vx = Math.cos(enemy.escapeAngle) * speed * .95;
+          vy = Math.sin(enemy.escapeAngle) * speed * .95;
+        } else {
+          if (enemy.checkX === undefined) { enemy.checkX = enemy.x; enemy.checkY = enemy.y; enemy.checkAt = run.elapsed; }
+          else if (run.elapsed - enemy.checkAt >= .42) {
+            const moved = Math.hypot(enemy.x - enemy.checkX, enemy.y - enemy.checkY);
+            enemy.checkX = enemy.x; enemy.checkY = enemy.y; enemy.checkAt = run.elapsed;
+            if (moved < 5 && d > enemy.radius + p.radius + 14) {
+              const baseAng = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+              let bestAng = baseAng + Math.PI * .5;
+              let bestClear = -1;
+              for (const off of [Math.PI * .35, -Math.PI * .35, Math.PI * .65, -Math.PI * .65, Math.PI]) {
+                const a = baseAng + off;
+                const tx = enemy.x + Math.cos(a) * 28, ty = enemy.y + Math.sin(a) * 28;
+                if (canStand(tx, ty, enemy.radius, run.location.tiles)) {
+                  const val = run.flow.normal[cellOf(tx, ty)];
+                  const score = val >= 0 ? (1000 - val) : 0;
+                  if (score > bestClear) { bestClear = score; bestAng = a; }
+                }
+              }
+              enemy.escapeAngle = bestAng;
+              enemy.escapeUntil = run.elapsed + .45;
+            }
+          }
+        }
+        move(run, enemy, vx, vy, dt);
       }
       const col = Math.floor(enemy.x / 48);
       const row = Math.floor(enemy.y / 48);
@@ -1508,6 +1700,7 @@
       run.flashes.at(-1).artDeath = enemy;
       if (enemy.selfDestruct) return false;
       run.kills++;
+      globalThis.MythfallAudio?.kill();
       run.gold += { mob: .1, elite: 5, mini: 25, final: 150 }[enemy.kind];
       if (enemy.kind === "mini" || enemy.kind === "final") {
         run.chests.push({ x: enemy.x, y: enemy.y, kind: enemy.kind });
@@ -1517,6 +1710,10 @@
       const drop = PICKUP_DROPS[weighted(run.rng, PICKUP_WEIGHTS)];
       if (drop) run.pickups.push({ x: enemy.x - 8, y: enemy.y, kind: drop.kind, value: drop.value });
       if (allowBlasts && run.player.killBlast && run.rng() < run.player.killBlast) blasts.push(enemy);
+      if (run.hero === "necromancer" && run.skeletons.length < 22 && run.rng() < .08) {
+        const dur = (HEROES.necromancer.summonDuration + (run.activeLevel - 1) * .5) * (1 + run.player.duration);
+        run.skeletons.push({ x: enemy.x, y: enemy.y, radius: 10, spawnAt: run.elapsed, phase: run.rng() * Math.PI * 2, expires: run.elapsed + dur, nextAttack: run.elapsed + .3, facing: 1 });
+      }
       return false;
     });
     if (!blasts.length) return;
@@ -1581,14 +1778,15 @@
         Object.assign(run.flashes.at(-1), { pickupFx: "hourglass", targets: [] });
         return;
       case "magnet": {
-        let xp = 0;
-        run.pickups = run.pickups.filter(pickup => {
-          if (pickup.kind !== "xp") return true;
-          xp += pickup.value;
-          if (targets.length < 10) targets.push(pickup);
-          return false;
-        });
-        run.xp += xp * (1 + run.xpBoost);
+        const pullRadius = Math.max(1400, p.magnet * 12);
+        for (const pickup of run.pickups) {
+          if (pickup.kind !== "xp" && pickup.kind !== "gold") continue;
+          if (distance(pickup, p) <= pullRadius) {
+            pickup.pull = 2;
+            pickup.pullAge = 0;
+            if (targets.length < 10) targets.push({ x: pickup.x, y: pickup.y });
+          }
+        }
         break;
       }
       case "bomb":
@@ -1616,18 +1814,46 @@
     const collected = [];
     run.pickups = run.pickups.filter(item => {
       const d = distance(item, p);
-      if (d < p.radius + 10) {
+      if (d < p.radius + 12) {
         collected.push(item);
         return false;
       }
-      if (d < p.magnet) {
-        const step = Math.min(d, dt * 370);
-        item.x += (p.x - item.x) / d * step;
-        item.y += (p.y - item.y) / d * step;
+      const magnetizable = item.kind === "xp" || item.kind === "gold";
+      if (!item.pull && d < p.magnet) {
+        if (magnetizable) {
+          item.pull = 1;
+          item.pullAge = 0;
+        } else {
+          const step = Math.min(d, dt * 370);
+          item.x += (p.x - item.x) / d * step;
+          item.y += (p.y - item.y) / d * step;
+        }
+      }
+      if (item.pull) {
+        item.pullAge = (item.pullAge ?? 0) + dt;
+        const ux = (p.x - item.x) / Math.max(1e-4, d);
+        const uy = (p.y - item.y) / Math.max(1e-4, d);
+        if (item.pullAge < 0.085) {
+          // Subtle outward pop before zipping into the hero
+          const kick = dt * (item.pull === 2 ? 120 : 85);
+          item.x -= ux * kick;
+          item.y -= uy * kick;
+        } else {
+          const accel = item.pull === 2 ? 960 : 680;
+          const base = item.pull === 2 ? 520 : 340;
+          const speed = Math.min(item.pull === 2 ? 1150 : 780, base + (item.pullAge - 0.085) * accel);
+          const step = Math.min(d, dt * speed);
+          item.x += ux * step;
+          item.y += uy * step;
+        }
       }
       return true;
     });
-    for (const item of collected) grantPickup(run, item);
+    for (const item of collected) {
+      if (item.kind === "xp") globalThis.MythfallAudio?.xp();
+      else if (item.kind === "gold") globalThis.MythfallAudio?.coin();
+      grantPickup(run, item);
+    }
     const index = run.chests.findIndex(chest => distance(chest, p) < p.radius + 20);
     if (index >= 0) {
       const [chest] = run.chests.splice(index, 1);
@@ -1652,10 +1878,62 @@
 
   function activate(run) {
     if (run.phase !== "playing" || run.activeCd > 0) return false;
+    globalThis.MythfallAudio?.active(run.hero);
     const hero = HEROES[run.hero];
     if (run.hero === "knight") {
       run.activeLeft = ACTIVE_TIME[run.activeLevel - 1] * (1 + run.player.duration);
       run.activeCd = ACTIVE_CD[run.activeLevel - 1] * (1 - run.cdBoost);
+      return true;
+    }
+    if (run.hero === "berserker") {
+      run.activeLeft = (hero.activeDuration + (run.activeLevel - 1) * .35) * (1 + run.player.duration);
+      run.activeCd = Math.max(18, (hero.cd - (run.activeLevel - 1) * .8)) * (1 - run.cdBoost);
+      run.player.castPose = run.player.heroCue = { action: "active", started: run.elapsed };
+      flash(run, run.player.x, run.player.y, 108, "#ff8b38", .50);
+      Object.assign(run.flashes.at(-1), { rageBurst: true, ground: true });
+      return true;
+    }
+    if (run.hero === "assassin") {
+      const p = run.player;
+      const target = nearest(run, p, 320);
+      const angle = target ? Math.atan2(target.y - p.y, target.x - p.x) : (p.facingAngle ?? 0);
+      const startX = p.x, startY = p.y;
+      const dashDist = 165 * (1 + p.area * .4);
+      const steps = 10;
+      p.shield = Math.max(p.shield, .55);
+      p.castPose = p.heroCue = { action: "active", started: run.elapsed, angle };
+      const dmg = hero.activePower * (1 + .14 * (run.activeLevel - 1));
+      const hitSet = new Set();
+      for (let i = 0; i < steps; i++) {
+        move(run, p, Math.cos(angle) * (dashDist / steps), Math.sin(angle) * (dashDist / steps), 1);
+        for (const foe of run.foes) {
+          if (!hitSet.has(foe) && distance(p, foe) <= 46 + foe.radius) {
+            hitSet.add(foe);
+            hurt(run, foe, dmg, hero.active, false, false, .35);
+          }
+        }
+      }
+      flash(run, (startX + p.x) / 2, (startY + p.y) / 2, 72, "#58f2d4", .42);
+      run.flashes.at(-1).dash = {startX,startY,x:p.x,y:p.y,angle};
+      run.activeCd = Math.max(8, (hero.cd - (run.activeLevel - 1) * .5)) * (1 - run.cdBoost);
+      return true;
+    }
+    if (run.hero === "necromancer") {
+      const p = run.player;
+      const count = 15;
+      const dur = (hero.summonDuration + (run.activeLevel - 1) * .6) * (1 + p.duration);
+      p.heroCue = { action: "active", started: run.elapsed };
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const r = 44 + (i % 3) * 18;
+        const sx = p.x + Math.cos(a) * r, sy = p.y + Math.sin(a) * r;
+        const spot = canStand(sx, sy, 10, run.location.tiles) ? { x: sx, y: sy } : { x: p.x, y: p.y };
+        run.skeletons.push({ ...spot, radius: 10, spawnAt: run.elapsed, phase: run.rng() * Math.PI * 2, expires: run.elapsed + dur, nextAttack: run.elapsed + .25, facing: Math.cos(a) < 0 ? -1 : 1 });
+      }
+      if (run.skeletons.length > 24) run.skeletons.splice(0, run.skeletons.length - 24);
+      flash(run, p.x, p.y, 115, "#64f7b8", .58);
+      Object.assign(run.flashes.at(-1),{summonSeal:true,ground:true});
+      run.activeCd = Math.max(28, (hero.cd - (run.activeLevel - 1) * 1.4)) * (1 - run.cdBoost);
       return true;
     }
     const radius = hero.activeRadius * (1 + run.player.area);
@@ -1666,7 +1944,7 @@
     run.pendingShot = null;
     run.heroEffects.push({ type: run.hero, x: target.x, y: target.y, radius,
       hits: 0, started: run.elapsed + (run.hero === "archer" ? .3 : .2) });
-    run.activeCd = hero.cd * (1 - run.cdBoost);
+    run.activeCd = Math.max(16, hero.cd - (run.activeLevel - 1) * 1.0) * (1 - run.cdBoost);
     return true;
   }
 
@@ -1674,11 +1952,13 @@
     const key = paid ? "adRevives" : "freeRevives";
     if (run.phase !== "death" || run[key] <= 0) return false;
     run[key]--;
+    run.revives++;
     run.player.hp = run.player.maxHp;
     delete run.player.deathAt;
     delete run.player.hitAt;
     delete run.player.lastDamage;
     delete run.player.heroCue;
+    delete run.player.castPose;
     run.pendingShot = null;
     run.player.shield = 3;
     for (const enemy of run.foes) {
@@ -1700,16 +1980,54 @@
     return true;
   }
 
-  function claim(run, meta, doubled = false) {
-    if (run.phase !== "result" || run.claimed) return 0;
-    run.claimed = true;
-    run.paidGold = run.endGold * (doubled ? 2 : 1);
-    meta.gold += run.paidGold;
+  const records = { kills: "Убийства", level: "Уровень", damage: "Урон", gold: "Золото без удвоения" };
+  const milestones = [
+    ["first", "Первый шаг", "Завершить забег", m => m.runs >= 1],
+    ["hunter", "Охотник", "Победить 1 000 врагов суммарно", m => m.kills >= 1000],
+    ["winner", "Покоритель", "Победить в забеге", m => m.wins > 0],
+    ["horde", "Гроза орды", "Победить 1 000 врагов за забег", m => m.records.kills >= 1000],
+    ["steady", "Без второго шанса", "Победить без воскрешений", (_, r) => r?.won && r.revives === 0],
+    ["master", "Мастер", "Победить на сложности V", (_, r) => r?.won && r.difficulty === 4],
+  ];
+
+  // Persist the base reward on reaching the result, before the optional ad.
+  function bank(run, meta) {
+    if (run.phase !== "result" || run.banked) return false;
+    run.banked = true;
+    run.paidGold = run.endGold;
+    meta.gold += run.endGold;
     meta.kills += run.kills;
     meta.runs++;
+    const oldDifficulty = meta.difficulty;
     if (run.won) {
       meta.wins++;
       if (run.difficulty === meta.difficulty) meta.difficulty = Math.min(STAGES.length - 1, meta.difficulty + 1);
+    }
+    run.openedStage = meta.difficulty > oldDifficulty ? STAGES[meta.difficulty].name : null;
+    const values = { kills: run.kills, level: run.level, gold: run.endGold,
+      damage: Math.round(Object.values(run.totals).reduce((a,b)=>a+b,0)) };
+    run.newRecords = [];
+    for (const [key,value] of Object.entries(values)) {
+      if (value <= meta.records[key]) continue;
+      meta.records[key] = value;
+      run.newRecords.push(key);
+    }
+    run.badges = [];
+    for (const [key,name,,earned] of milestones) {
+      if (meta.achievements[key] || !earned(meta,run)) continue;
+      meta.achievements[key] = true;
+      run.badges.push(name);
+    }
+    return true;
+  }
+
+  function claim(run, meta, doubled = false) {
+    if (run.phase !== "result" || run.claimed) return 0;
+    bank(run, meta);
+    run.claimed = true;
+    if (doubled) {
+      run.paidGold += run.endGold;
+      meta.gold += run.endGold;
     }
     return run.paidGold;
   }
@@ -1756,9 +2074,9 @@
 
   const api = { TILE, COLS, ROWS, WORLD, MAPS, STAGES, WAVES, BIOME_MODS, WEATHERS, pickWeather, runProgress,
     ACTIVE_TIME, ACTIVE_CD, ACTIVE_PRICES, META_PRICES,
-    HEROES, AUTO, FOES, TIERS, RARITIES, PICKUP_DROPS, PASSIVES, MECHANICAL, PASSIVE_CATALOG, passiveValue, tiles,
+    HEROES, godAffinity, AUTO, FOES, TIERS, RARITIES, PICKUP_DROPS, PASSIVES, MECHANICAL, PASSIVE_CATALOG, passiveValue, tiles,
     forestClearings, forestRoutes, forestLandmarks, waterTiles, canStand, tileCenter, flowFrom, profile, restore, createRun, rewardOptions, spawnEnemy,
-    takeCard, reroll, closeChest, activate, revive, finish, claim, advance, pantheonOrbit, VOLLEY_ANGLES };
+    takeCard, reroll, closeChest, activate, revive, finish, bank, claim, records, milestones, advance, pantheonOrbit, VOLLEY_ANGLES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else host.Mythfall = api;
 })(globalThis);

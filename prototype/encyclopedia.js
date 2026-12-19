@@ -11,8 +11,8 @@
     ["nerea", "Нерея", "Вода", "Замедляет движение и подготовку атак. Исцеляющий дождь восстанавливает здоровье."],
     ["terra", "Терра", "Земля", "Прерывает напор врагов коротким оглушением. Каменный молот нацелен на врага с наибольшим текущим HP."],
     ["zephyr", "Зефир", "Воздух", "Отталкивает врагов. Порыв ветра расчищает путь, Торнадо разбрасывает плотную группу."],
-    ["frost", "Фрост", "Лёд", "Замедление и заморозка. Предварительное условие открытия — победа в локации 4.", true],
-    ["volt", "Вольт", "Молния", "Цепные разряды и криты. Предварительное условие открытия — локация 7.", true],
+    ["frost", "Фрост", "Лёд · Премиум", "Замедляет и замораживает врагов ледяными копьями, бурями и ледяным големом."],
+    ["volt", "Вольт", "Молния · Премиум", "Бьёт цепными разрядами с повышенным шансом критического удара и громовым оглушением."],
     ["solaris", "Соларис", "Свет", "Лечение и щиты. Предварительное условие открытия — локация 10.", true],
     ["nox", "Нокс", "Тьма", "Проклятия и призывы. Предварительное условие открытия — локация 13.", true],
   ];
@@ -21,6 +21,9 @@
     archer: ["Стрела пробивает первую цель и может поразить следующую.", "Трижды поражает область в плотном скоплении врагов."],
     mage: ["Энергетический снаряд взрывается при попадании.", "Наносит мощный удар по плотному скоплению врагов."],
     druid: ["Снаряд природной энергии наводится на цель.", "Призывает энта, который преследует врагов и бьёт по области."],
+    berserker: ["Широко рубит двумя пылающими топорами вокруг ближайшей цели.", "Удваивает скорость всех атак на 6 сек."],
+    assassin: ["Молниеносно режет ближайших врагов двумя кинжалами.", "Мгновенный рывок сквозь толпу с высоким критическим уроном."],
+    necromancer: ["Выпускает сгустки душ по прямой к выбранной цели.", "Поднимает 15 временных скелетов-воинов для атаки врагов."],
   };
   const FOE_TRAITS = {
     slime: "Преследует героя и наносит контактный урон.",
@@ -114,12 +117,12 @@
     return [
       ...(run ? [section("run", "Мой забег", runEntries(run))] : []),
       section("gods", "Пантеон", GODS.map(([id, title, meta, description, planned]) => ({
-        title, meta, description, portrait: !planned && "god_" + id + "_portrait", icon: "god_" + id + "_emblem",
+        title, meta, description, portrait: !planned && "god_" + id + "_portrait", icon: !planned && "god_" + id + "_emblem",
         planned, link: !planned && choice("attacks", title, "Автоатаки · 8"),
       }))),
       section("attacks", "Автоатаки", game.AUTO.map(attack => ({
         title: attack.name, icon: attack.id, meta: attack.god, description: attack.detail,
-        facts: format(attack.damage) + " баз. урона за попадание · " + format(attack.interval) + " с между применениями",
+        facts: "Урон: " + format(attack.damage) + " · каждые " + format(attack.interval) + " сек.",
         reference: GODS.find(([, name]) => name === attack.god)?.[2],
       }))),
       section("passives", "Пассивки", game.PASSIVE_CATALOG.map(passive => ({
@@ -135,14 +138,14 @@
         title: hero.name, portrait: "hero_" + id + "_portrait",
         meta: hero.hp + " HP · броня " + hero.armor,
         description: hero.weapon + ". " + HERO_TRAITS[id][0],
-        facts: hero.active + ". " + HERO_TRAITS[id][1] + " Базовый CD " + (hero.cd ?? game.ACTIVE_CD[0]) + " с. " +
-          (id === "knight" ? "Длительность " + game.ACTIVE_TIME[0] + " с. " :
-            id === "druid" ? "Длительность " + hero.summonDuration + " с. " : "") + "Врождённая пассивка " + hero.passive + ".",
+        facts: hero.active + ". " + HERO_TRAITS[id][1] + " Перезарядка: " + (hero.cd ?? game.ACTIVE_CD[0]) + " сек. " +
+          (id === "knight" ? "Длительность: " + game.ACTIVE_TIME[0] + " сек. " :
+            id === "druid" ? "Длительность: " + hero.summonDuration + " сек. " : "") + "Врождённая пассивка: " + hero.passive + ".",
         kit: [hero.icon, hero.activeIcon],
       }))),
       section("bestiary", "Бестиарий", Object.entries(game.FOES).map(([id, foe]) => ({
         title: foe.name, meta: phases[foe.kind ?? "mob"], description: FOE_TRAITS[id],
-        facts: foe.hp + " баз. HP · " + foe.xp + " XP · Зачарованный лес",
+        facts: "Здоровье: " + foe.hp + " · Опыт: " + foe.xp,
         link: foe.kind && choice("pickups", foe.kind === "mini" ? "Сундук мини-босса" : "Сундук Древнего энта", "Награда"),
       }))),
       section("progression", "Награды и улучшения", [
@@ -162,7 +165,9 @@
         { title: "Зачарованный лес", description: "Тропы, развилки и поляны. Древний энт появляется после заданного времени. Откройте его сундук для победы.",
           facts: "Босс через " + game.STAGES.map(stage => format(stage.time / 60)).join(" / ") + " мин по сложности I–V.",
           link: choice("bestiary", "", "Враги леса") },
-        { title: "Раскалённые земли", description: "Лава и базальт. Финальный босс — Огненный титан.", planned: true },
+        { title: "Раскалённые земли", description: "Вулканические тропы, лавовые реки и древние кузни. Древний энт выходит по истечении времени. Откройте его сундук для победы.",
+          facts: "Босс через " + game.STAGES.map(stage => format(stage.time / 60)).join(" / ") + " мин по сложности I–V.",
+          link: choice("bestiary", "", "Враги") },
         { title: "Затерянное царство", description: "Затопленные руины и мосты. Финальный босс — Кракен.", planned: true },
         { title: "Ледяные вершины", description: "Снежные тропы и ледяные стены. Финальный босс — Морозный великан.", planned: true },
         { title: game.MAPS.sky.name, description: "Четыре парящие террасы образуют кольцо широких мостов. Розовое дерево видно с нескольких маршрутов.",

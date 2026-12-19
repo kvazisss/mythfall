@@ -55,7 +55,7 @@ try {
 
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: new URL("../prototype/index.html", import.meta.url).href });
+  await send("Page.navigate", { url: new URL("../prototype/index.html?sandbox=1", import.meta.url).href });
 
   for (let i = 0; i < 60; i++) {
     if (await evaluate("!!window.MythfallVisuals && !!document.querySelector('[data-action=flow-hero]')")) break;

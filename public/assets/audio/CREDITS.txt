@@ -1,0 +1,10 @@
+MYTHFALL Audio Assets — All CC0 1.0 Universal (Public Domain)
+=============================================================
+Music (OpenGameArt.org, CC0):
+- music_menu.mp3   : "Medieval: The Old Tower Inn" by RandomMind (CC0)
+- music_battle.mp3 : "Medieval: The Bard's Tale" by RandomMind (CC0)
+- music_boss.mp3   : "Fantasy: Rising Moon" by RandomMind (CC0)
+
+Sound Effects (OpenGameArt.org & Kenney.nl, CC0):
+- ui_click.ogg, ui_tab.ogg, swing_heavy.ogg, coin.ogg, chest.ogg : Kenney "50 RPG Sound Effects" (CC0)
+- swing1.wav, swing2.wav, shoot.wav, hit.wav, crit.wav, hurt.wav, xp.wav, level.wav, active.wav, boss.wav, heal.wav : "RPG Sound Pack" by artisticdude (CC0)

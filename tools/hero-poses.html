@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../prototype/">
+<title>MYTHFALL · Анимации героев</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0 auto; max-width:1220px; padding:24px; background:#141c25; color:#efe4c8; font:16px system-ui }
+  header,nav { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+  header { justify-content:space-between; margin-bottom:18px }
+  h1 { margin:0; font:700 23px Georgia }
+  button,select { color:#eee7ce; background:#263846; border:1px solid #495968; border-radius:9px; font:inherit; padding:8px 14px; cursor:pointer }
+  button[aria-pressed=true] { border-color:#ffdb91; color:#ffdb91; background:#483529 }
+  main { overflow:auto }
+  table { width:100%; min-width:850px; border-spacing:5px; table-layout:fixed }
+  th { padding:8px 0; font-weight:500; color:#cfddda }
+  th:first-child { width:62px }
+  td { background:radial-gradient(ellipse at center,#607b56,#3b5345); border-radius:12px }
+  tr:nth-child(even) td { background:radial-gradient(ellipse at center,#5a6879,#374557) }
+  canvas { width:min(100%, max(106px, calc((100vh - 211px) / 4))); display:block; margin:auto }
+  footer { margin:14px 0; display:flex; align-items:center; gap:14px }
+  input { flex:1; accent-color:#edc783 }
+</style>
+<header>
+<h1>MYTHFALL</h1>
+<nav>
+<button data-role="knight">Рыцарь</button>
+<button data-role="archer">Лучник</button>
+<button data-role="mage">Маг</button>
+<button data-role="druid">Друид</button>
+<button data-role="assassin">Ассасин</button>
+<button data-role="necromancer">Некромант</button>
+<button data-role="berserker">Берсерк</button>
+</nav>
+<nav>
+<select aria-label="Скорость" id="speed">
+<option value="1">Обычная скорость</option><option value=".5">Вдвое медленнее</option><option value=".25">Вчетверо медленнее</option>
+</select>
+<button id="play">Пауза</button>
+</nav>
+</header>
+<main><table><thead><tr><th></th><th>Покой</th><th>Ходьба</th><th>Атака</th><th>Способность</th><th>Урон</th><th>Гибель</th></tr></thead><tbody></tbody></table></main>
+<footer><span>Фаза</span><input aria-label="Фаза" type="range" min="0" max="1000" value="0"><output>0%</output></footer>
+<script src="visuals-data.js"></script>
+<script>
+  const cells=[];
+  for(const [dir,label] of Object.entries({s:"Вниз",e:"Вправо",n:"Вверх",w:"Влево"})) {
+    const row=document.querySelector("tbody").insertRow();
+    const title=document.createElement("th");
+    title.textContent=label;
+    row.append(title);
+    for(const action of ["idle","walk","attack","active","hit","death"]) {
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=160;
+      row.insertCell().append(canvas);
+      cells.push({ctx:canvas.getContext("2d"),key:action+"_"+dir,offset:0});
+    }
+  }
+  const image=new Image(),slider=document.querySelector("input");
+  const play=document.querySelector("#play"),speed=document.querySelector("#speed");
+  let sheet,playing=true,time=0,previous=performance.now();
+  function select(role) {
+    for(const button of document.querySelectorAll("[data-role]"))
+      button.setAttribute("aria-pressed",button.dataset.role===role);
+    sheet=mythfallVisualAssets[role];
+    image.src=sheet.url;
+    if(!playing) return slider.oninput();
+    time=0;
+    for(const cell of cells) { cell.hold=0; cell.offset=0; }
+    slider.value=0;
+  }
+  function toggle(value) {
+    if(!value && playing) for(const cell of cells) {
+      const clip=sheet.clips[cell.key];
+      const count=clip.frames.length;
+      const t=time+cell.offset;
+      const frame=(clip.loop?t:t%(count/clip.fps+.38))*clip.fps;
+      cell.hold=clip.loop?frame%count:Math.min(count-1,frame);
+    }
+    playing=value;
+    play.textContent=value?"Пауза":"Воспроизвести";
+  }
+  for(const button of document.querySelectorAll("[data-role]")) button.onclick=()=>select(button.dataset.role);
+  play.onclick=()=>toggle(!playing);
+  slider.oninput=()=>{
+    toggle(false);
+    time=slider.value*1.2/1000;
+    for(const cell of cells) {
+      const clip=sheet.clips[cell.key];
+      cell.hold=slider.value*(clip.frames.length-1)/1000;
+      cell.offset=cell.hold/clip.fps-time;
+    }
+  };
+  select("assassin");
+  function tick(now) {
+    if(playing) {
+      time+=Math.max(0,Math.min(.06,(now-previous)/1000))*Number(speed.value);
+      slider.value=Math.round((time%1.2)/1.2*1000);
+    }
+    previous=now;
+    document.querySelector("output").value=Math.round(slider.value/10)+"%";
+    if(image.complete && image.naturalWidth) for(const {ctx,key,hold,offset} of cells) {
+      const base=sheet.clips[key],count=base.frames.length;
+      const right=sheet.clips[key.replace(/^attack_/,"attack_right_")];
+      const alternate=Math.floor((time+offset)/(count/base.fps+.38))%2;
+      const clip=right && alternate ? right : base;
+      const cycle=clip.loop?time+offset:(time+offset)%(count/clip.fps+.38);
+      const frame=playing?cycle*clip.fps:hold;
+      const index=clip.loop?Math.floor(frame)%count:Math.min(count-1,Math.floor(frame));
+      ctx.clearRect(0,0,160,160);
+      ctx.globalCompositeOperation="lighter";
+      const mix=!clip.loop && index===count-1?0:frame-Math.floor(frame);
+      for(const [i,alpha] of [[index,1-mix],[(index+1)%count,mix]]) {
+        const f=sheet.frames[clip.frames[i]];
+        ctx.globalAlpha=alpha;
+        const pivot=f.pivot??sheet.pivot;
+        ctx.drawImage(image,f.x,f.y,f.width,f.height,80-pivot.x,128-pivot.y,f.width,f.height);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+</script>
+</html>

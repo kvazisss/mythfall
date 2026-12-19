@@ -1,0 +1,142 @@
+{
+    "schemaVersion":  1,
+    "id":  "hero_necromancer_active_vfx_v01",
+    "assetId":  "hero_necromancer_active_vfx",
+    "image":  "hero_necromancer_active_vfx_v01.png",
+    "frameWidth":  256,
+    "frameHeight":  256,
+    "columns":  6,
+    "rows":  2,
+    "padding":  2,
+    "stride":  260,
+    "frameCount":  12,
+    "imageWidth":  1560,
+    "imageHeight":  520,
+    "pivot":  {
+                  "x":  128,
+                  "y":  128
+              },
+    "clips":  {
+                  "soul_pillar":  {
+                                      "name":  "soul_pillar",
+                                      "direction":  "omni",
+                                      "fps":  12,
+                                      "loop":  false,
+                                      "frames":  [
+                                                     6,
+                                                     7,
+                                                     8,
+                                                     9,
+                                                     10,
+                                                     11
+                                                 ],
+                                      "events":  [
+
+                                                 ]
+                                  },
+                  "summon_circle":  {
+                                        "name":  "summon_circle",
+                                        "direction":  "omni",
+                                        "fps":  10,
+                                        "loop":  false,
+                                        "frames":  [
+                                                       0,
+                                                       1,
+                                                       2,
+                                                       3,
+                                                       4,
+                                                       5
+                                                   ],
+                                        "events":  [
+
+                                                   ]
+                                    }
+              },
+    "frames":  [
+                   {
+                       "index":  0,
+                       "x":  2,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  1,
+                       "x":  262,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  2,
+                       "x":  522,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  3,
+                       "x":  782,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  4,
+                       "x":  1042,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  5,
+                       "x":  1302,
+                       "y":  2,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  6,
+                       "x":  2,
+                       "y":  262,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  7,
+                       "x":  262,
+                       "y":  262,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  8,
+                       "x":  522,
+                       "y":  262,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  9,
+                       "x":  782,
+                       "y":  262,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  10,
+                       "x":  1042,
+                       "y":  262,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  11,
+                       "x":  1302,
+                       "y":  262,
+                       "width":  256,
+                       "height":  256
+                   }
+               ],
+    "derivedFrom":  "procedural_spectral_seal_v01"
+}

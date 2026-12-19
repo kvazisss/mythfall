@@ -29,7 +29,7 @@ try {
   const pending = new Map(), exceptions = [];
   socket.addEventListener("message", event => {
     const message = JSON.parse(event.data);
-    if (message.method === "Runtime.exceptionThrown") exceptions.push(message.params.exceptionDetails.text);
+    if (message.method === "Runtime.exceptionThrown") exceptions.push(message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text);
     pending.get(message.id)?.(message);
   });
   async function send(method, params = {}) {
@@ -53,12 +53,125 @@ try {
     await writeFile(new URL("../assets/previews/" + name + ".png", import.meta.url), Buffer.from(data, "base64"));
   }
   await send("Runtime.enable");
-  await send("Page.navigate", { url: new URL("../prototype/index.html", import.meta.url).href });
+  await send("Page.navigate", { url: new URL(process.argv.includes("--release")?"../prototype/index.html":"../prototype/index.html?sandbox=1", import.meta.url).href });
   for (let i = 0; i < 50; i++) {
-    if (await evaluate("!!window.MythfallVisuals && !!document.querySelector('[data-action=start]')")) break;
+    if (await evaluate("!!window.MythfallVisuals && !!document.querySelector('[data-action=flow-hero],[data-action=sandbox-start]')")) break;
     await delay(100);
   }
-  if (process.argv.includes("--visual")) {
+  if (process.argv.includes("--release")) {
+    const click=async action=>evaluate("document.querySelector('[data-action="+action+"]').click()");
+    const ready=async action=>{
+      for(let i=0;i<60;i++){
+        if(await evaluate("!!document.querySelector('[data-action="+action+"]')")) return;
+        await delay(50);
+      }
+      throw Error("Missing "+action);
+    };
+    const storage="JSON.parse(localStorage.getItem('mythfall.prototype.v1'))";
+    const fit=async label=>{
+      await delay(200);
+      const issues=await evaluate(`Array.from(document.querySelectorAll('#panel button:not([disabled])')).filter(b=>{
+        const r=b.getBoundingClientRect();
+        return r.width && (r.left< -2 || r.right>innerWidth+2 || r.top< -2 ||
+          (r.bottom>innerHeight+2 && !b.closest('#panel').matches(':has(.run-report),:has(.milestones)')));
+      }).map(b=>b.innerText)`);
+      assert.deepEqual(issues,[],label);
+    };
+    for(const [width,height] of [[1280,720],[1366,768],[1920,1080],[1024,768]]) {
+      await send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+      await ready("records");
+      await fit("menu");
+      await click("records"); await fit("records"); await click("menu");
+      await click("flow-hero"); await fit("hero"); await click("flow-location"); await fit("location");
+      await evaluate(`if (!window.originalAdvance) {
+        window.originalAdvance=Mythfall.advance;
+        Mythfall.advance=(r,...a)=>{window.probe=r;originalAdvance(r,...a)};
+      } window.probe=null;`);
+      await click("start");
+      await delay(350);
+      await evaluate(`dispatchEvent(new KeyboardEvent('keydown',{code:'F2'}))`);
+      assert.equal(await evaluate("probe.phase"),"playing");
+      await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}))");
+      await ready("resume"); await fit("pause");
+      assert.equal(await evaluate("!!document.querySelector('[data-action=sandbox-open]')"),false);
+      await click("resume");
+      await evaluate("probe.xp=probe.goal");
+      await ready("card"); await fit("cards"); await click("card");
+      const before=await evaluate(storage+"?.gold ?? 0");
+      await evaluate(`probe.gold=100;probe.kills=1001;
+        for(const a of Mythfall.AUTO.slice(0,6))probe.totals[a.name]=1234;
+        Mythfall.finish(probe,true)`);
+      await ready("claim"); await fit("result");
+      const base=await evaluate("probe.endGold");
+      assert.equal(await evaluate(storage+".gold"),before+base);
+      for(const outcome of ["ad-error","ad-cancel"]){
+        await click("ad-gold"); await click(outcome);
+        assert.equal(await evaluate(storage+".gold"),before+base);
+      }
+      await click("ad-gold"); await click("ad-success");
+      assert.equal(await evaluate(storage+".gold"),before+2*base);
+      await click("menu");
+      console.log(width,height,"menu, hero, location, pause, cards, result, ad outcomes OK");
+    }
+    const original=await evaluate(storage);
+    await send("Page.navigate",{url:new URL("../prototype/index.html?sandbox=1",import.meta.url).href});
+    await ready("sandbox-start");
+    await click("sandbox-start"); await click("sb-gold"); await click("sb-unlock-all"); await click("menu");
+    await click("flow-hero"); await click("flow-location"); await click("start"); await delay(250);
+    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'F2'}))");
+    await ready("sb-godmode");
+    assert.match(await evaluate("document.querySelector('[data-action=sb-godmode]').innerText"),/ВЫКЛ/);
+    assert.deepEqual(await evaluate(storage),original);
+    await send("Page.navigate",{url:new URL("../prototype/index.html",import.meta.url).href});
+    await ready("records");
+    assert.deepEqual(await evaluate(storage),original);
+    await click("records");
+    assert.ok(await evaluate("document.querySelectorAll('.earned').length>=4"));
+    assert.deepEqual(exceptions,[]);
+    console.log("Sandbox isolation, profile reload OK");
+  } else if (process.argv.includes("--pack-heroes")) {
+    const source=await readFile(new URL("../assets/source/heroes/hero_turnarounds_v03.png",import.meta.url));
+    await evaluate(await readFile(new URL("./pack-hero-poses.js",import.meta.url),"utf8"));
+    for(const role of ["assassin","necromancer","berserker"]) {
+      const result=await evaluate("packHero('"+role+"','data:image/png;base64,"+source.toString("base64")+"')");
+      const base="../public/assets/atlases/"+result.sheet.id;
+      await writeFile(new URL(base+".png",import.meta.url),Buffer.from(result.data,"base64"));
+      await writeFile(new URL(base+".json",import.meta.url),JSON.stringify(result.sheet,null,2)+"\n");
+      console.log(role,result.sheet.frameCount,result.bounds);
+    }
+  } else if (process.argv.includes("--hero-poses")) {
+    await send("Emulation.setDeviceMetricsOverride",{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+    const version="v06";
+    const source=await readFile(new URL("./check-hero-poses.js",import.meta.url),"utf8");
+    console.log(await evaluate(source));
+    await screenshot("hero_poses_"+version);
+    for(const map of ["forest","fire","sky"]) {
+      for(const role of ["assassin","necromancer","berserker"]) {
+        assert.ok(await evaluate("qaHero('"+role+"','"+map+"')"));
+        if(map==="forest") await screenshot("hero_"+role+"_battle_v06");
+        const poses=await evaluate("qaDamage()");
+        assert.equal(poses.length,6);
+      }
+      console.log(map,"3 heroes, 6 poses, pause and revive");
+    }
+    console.log(await evaluate("qaPerformance()"));
+    await send("Page.navigate",{url:new URL("./hero-poses.html",import.meta.url).href});
+    for(let i=0;i<60 && !(await evaluate("document.querySelectorAll('td canvas').length===24"));i++) await delay(50);
+    assert.ok(await evaluate(`(async()=>{
+      for(const button of document.querySelectorAll("[data-role]")) {
+        button.click();
+        await image.decode();
+        if(!image.naturalWidth) return false;
+      }
+      play.click();
+      slider.value=500;
+      slider.dispatchEvent(new Event("input"));
+      return cells.length===24 && !playing && cells.every(c=>c.hold>0);
+    })()`));
+    await delay(150);
+    await screenshot("hero_poses_viewer_v06");
+    assert.deepEqual(exceptions,[]);
+  } else if (process.argv.includes("--visual")) {
     const label = process.argv.find(arg => arg.startsWith("--stage="))?.slice(8) ?? "after";
     assert.match(label,/^[a-z-]+$/);
     const resize = (width,height) => send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});

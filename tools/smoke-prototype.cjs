@@ -157,3 +157,105 @@ test("забег проходит через два мини-босса, фин�
   assert.deepEqual(game.restore(JSON.parse(JSON.stringify(meta))), meta);
 });
 
+
+test("Берсерк чередует топоры при попаданиях, оба кинжала дают один расчёт урона", () => {
+  for (const role of ["berserker", "assassin"]) {
+    const run = game.createRun(game.profile(), 0, () => .5, role);
+    run.nextSpawn = Infinity;
+    const p = run.player;
+    nextFrame(run);
+    assert.equal(p.nextAxeHand, undefined);
+    game.spawnEnemy(run, "golem", { x: p.x + 70, y: p.y });
+    const target = run.foes[0];
+    target.hp = 10000;
+    target.speed = 0;
+    for (const hand of ["left", "right", "left", "right"]) {
+      const hp = target.hp;
+      run.attackCd = 0;
+      nextFrame(run);
+      const flash = run.flashes.findLast(e => e.weaponHero === role);
+      assert.equal(p.heroCue.hand, role === "berserker" ? hand : undefined);
+      assert.equal(flash.hand, p.heroCue.hand);
+      const hero = game.HEROES[role];
+      assert.equal(hp - target.hp, Math.round(hero.power * hero.damage));
+    }
+  }
+});
+
+test("Ярость ускоряет атаки без защиты, Бастион защищает", () => {
+  for (const id of ["berserker","knight"]) {
+    const run=game.createRun(game.profile(),0,()=>.5,id);
+    run.nextSpawn=Infinity;
+    const p=run.player;
+    game.spawnEnemy(run,"golem",{x:p.x+8,y:p.y});
+    run.attackCd=10;
+    assert.ok(game.activate(run));
+    nextFrame(run);
+    assert.equal(p.hp < p.maxHp,id==="berserker");
+    assert.ok(Math.abs(10-run.attackCd-(id==="berserker"?2:1)/60)<1e-8);
+  }
+});
+
+test("Награда, достижения и рекорды переживают перезагрузку и выдаются один раз", () => {
+  const meta=game.restore({version:1,wins:1,runs:2,gold:123,heroActive:{archer:4},premiumHeroes:{assassin:true}});
+  assert.equal(meta.achievements.winner,true);
+  const run=game.createRun(meta);
+  run.gold=250; run.kills=1001; run.totals.example=344;
+  game.finish(run,true);
+  assert.equal(game.bank(run,meta),true);
+  assert.equal(game.bank(run,meta),false);
+  const saved=game.restore(JSON.parse(JSON.stringify(meta)));
+  assert.deepEqual(saved,meta);
+  assert.equal(saved.gold,373);
+  assert.equal(saved.records.damage,344);
+  assert.equal(saved.heroActive.archer,4);
+  assert.equal(saved.premiumHeroes.assassin,true);
+  assert.deepEqual(run.badges,["Охотник","Гроза орды","Без второго шанса"]);
+  assert.equal(game.claim(run,meta,true),500);
+  assert.equal(game.claim(run,meta,true),0);
+  assert.equal(meta.gold,623);
+  assert.equal(meta.runs,3);
+  assert.equal(meta.wins,2);
+  const loss=game.createRun(meta);
+  loss.gold=12;
+  game.finish(loss,false);
+  assert.equal(game.bank(loss,meta),true);
+  assert.equal(game.claim(loss,meta),12);
+  assert.equal(meta.gold,635);
+  assert.deepEqual(loss.badges,[]);
+  assert.equal(meta.records.gold,250);
+  assert.equal(meta.runs,4);
+  assert.equal(game.restore({version:1,records:{level:-7},achievements:{master:"yes"}}).records.level,0);
+  assert.equal(game.restore({version:1,achievements:{master:"yes"}}).achievements.master,undefined);
+});
+
+test("У каждого попадания своя цифра, в том числе у критов",()=>{
+  for (const rng of [()=>.001,()=>.7]) {
+    const run=game.createRun(game.profile(),0,rng);
+    run.nextSpawn=Infinity;
+    for(let i=0;i<9;i++) game.spawnEnemy(run,"golem",{x:run.player.x+65,y:run.player.y+i});
+    nextFrame(run);
+    const hits=run.flashes.filter(f=>f.impactY!==undefined);
+    assert.equal(hits.length,9);
+    assert.equal(hits.length,run.hits);
+    assert.equal(run.crits,rng()<.05?9:0);
+    assert.ok(hits.every(f=>Number(f.text)>0));
+    assert.equal(new Set(hits.map(f=>f.lane)).size,7);
+  }
+});
+
+test("Все пять сложностей вызывают нужное количество мини-боссов и финал",()=>{
+  for (const [i,stage] of game.STAGES.entries()) {
+    const run=game.createRun(game.profile(),i,seed());
+    run.nextSpawn=Infinity;
+    for(let n=1;n<=stage.minis;n++) {
+      run.elapsed=stage.time*n/(stage.minis+1);
+      nextFrame(run);
+      assert.equal(run.miniCount,n);
+    }
+    run.elapsed=stage.time;
+    nextFrame(run);
+    assert.equal(run.foes.filter(f=>f.kind==="final").length,1);
+    assert.equal(run.foes.filter(f=>f.kind==="mini").length,stage.minis);
+  }
+});

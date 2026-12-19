@@ -24,18 +24,24 @@
     nerea:  loadImg("../public/assets/atlases/nerea_vfx_v01.png"),
     terra:  loadImg("../public/assets/atlases/terra_vfx_v01.png"),
     zephyr: loadImg("../public/assets/atlases/zephyr_vfx_v01.png"),
+    frost:  loadImg("../public/assets/atlases/frost_vfx_v01.png"),
+    volt:   loadImg("../public/assets/atlases/volt_vfx_v01.png"),
   };
   const phantomImgs = {
     ignis:  loadImg("../public/assets/atlases/god_phantom_ignis_v01.png"),
     nerea:  loadImg("../public/assets/atlases/god_phantom_nerea_v01.png"),
     terra:  loadImg("../public/assets/atlases/god_phantom_terra_v01.png"),
     zephyr: loadImg("../public/assets/atlases/god_phantom_zephyr_v01.png"),
+    frost:  loadImg("../public/assets/atlases/god_phantom_frost_v01.png"),
+    volt:   loadImg("../public/assets/atlases/god_phantom_volt_v01.png"),
   };
   const godAuraColors = {
     ignis:  { core: "rgba(255, 168, 64, 0.78)", mid: "rgba(235, 78, 24, 0.34)", spark: "#ffd26a" },
     nerea:  { core: "rgba(130, 245, 255, 0.78)", mid: "rgba(38, 178, 240, 0.34)", spark: "#9ef6ff" },
     terra:  { core: "rgba(255, 214, 102, 0.78)", mid: "rgba(196, 134, 42, 0.34)", spark: "#ffe28a" },
     zephyr: { core: "rgba(154, 255, 224, 0.78)", mid: "rgba(62, 214, 174, 0.34)", spark: "#c8ffef" },
+    frost:  { core: "rgba(170, 242, 255, 0.82)", mid: "rgba(74, 194, 248, 0.36)", spark: "#dffaff" },
+    volt:   { core: "rgba(255, 232, 110, 0.84)", mid: "rgba(148, 104, 255, 0.36)", spark: "#fff39c" },
   };
   const cellFrames = {
     ignis: {
@@ -54,6 +60,14 @@
       slash: { x: 0, y: 0 }, tornado: { x: 256, y: 0 }, gust: { x: 512, y: 0 }, feather: { x: 768, y: 0 },
       spirit: { x: 0, y: 256 }, vortex: { x: 256, y: 256 }, volley: { x: 512, y: 256 }, storm: { x: 768, y: 256 },
     },
+    frost: {
+      lance: { x: 0, y: 0, s: 512 }, ring: { x: 512, y: 0, s: 512 },
+      spikes: { x: 0, y: 512, s: 512 }, elemental: { x: 512, y: 512, s: 512 },
+    },
+    volt: {
+      beam: { x: 0, y: 0, s: 512 }, ring: { x: 512, y: 0, s: 512 },
+      strike: { x: 0, y: 512, s: 512 }, elemental: { x: 512, y: 512, s: 512 },
+    },
   };
 
   // Map every Pantheon attack ID to its God key for the grouped Hero Phantom Choir
@@ -66,8 +80,12 @@
     terra_lesser_golem_icon: "terra", terra_stone_hail_icon: "terra", terra_shockwave_icon: "terra", terra_stone_hammer_icon: "terra",
     blade: "zephyr", tornado: "zephyr", zephyr_wind_gust_icon: "zephyr", zephyr_orbital_feathers_icon: "zephyr",
     zephyr_air_spirit_icon: "zephyr", zephyr_vortex_trail_icon: "zephyr", zephyr_air_volley_icon: "zephyr", zephyr_cutting_storm_icon: "zephyr",
+    frost_ice_shard: "frost", frost_blizzard_nova: "frost", frost_icicle_rain: "frost", frost_orbital_crystals: "frost",
+    frost_ice_golem: "frost", frost_frozen_path: "frost", frost_glacier_spike: "frost", frost_breath: "frost",
+    volt_chain_lightning: "volt", volt_thunder_ring: "volt", volt_lightning_strike: "volt", volt_orbital_sparks: "volt",
+    volt_storm_elemental: "volt", volt_electric_trail: "volt", volt_ball_lightning: "volt", volt_thunder_nova: "volt",
   };
-  const godOrder = ["ignis", "nerea", "terra", "zephyr"];
+  const godOrder = ["ignis", "nerea", "terra", "zephyr", "frost", "volt"];
 
   // Smooth per-run phantom choir state (resets if run.elapsed goes backwards)
   const phantomState = {
@@ -76,6 +94,8 @@
     nerea:  { started: -9, until: -9 },
     terra:  { started: -9, until: -9 },
     zephyr: { started: -9, until: -9 },
+    frost:  { started: -9, until: -9 },
+    volt:   { started: -9, until: -9 },
   };
 
   function drawVfx(ctx, god, key, dx, dy, dw, dh, screenGlow = 0) {
@@ -83,12 +103,13 @@
     if (!imgReady(img)) return false;
     const f = cellFrames[god]?.[key];
     if (!f) return false;
-    ctx.drawImage(img, f.x, f.y, 256, 256, dx, dy, dw, dh);
+    const cs = f.s || 256;
+    ctx.drawImage(img, f.x, f.y, cs, cs, dx, dy, dw, dh);
     if (screenGlow > 0) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       ctx.globalAlpha *= screenGlow;
-      ctx.drawImage(img, f.x, f.y, 256, 256, dx, dy, dw, dh);
+      ctx.drawImage(img, f.x, f.y, cs, cs, dx, dy, dw, dh);
       ctx.restore();
     }
     return true;
@@ -1200,13 +1221,14 @@
         ctx.save();
         ctx.globalAlpha *= fade;
         ctx.scale(1, .76);
-        // Subtle misty vortex base
-        ctx.save();
-        ctx.rotate(-time * 2.6);
-        ctx.globalAlpha *= .62;
-        const sz = r * 1.95;
-        drawVfx(ctx, "zephyr", "vortex", -sz * .5, -sz * .5, sz, sz, .32);
-        ctx.restore();
+        // Soft breathing wind-mist core (no static spinning texture)
+        const mistR = r * (.92 + .08 * Math.sin(time * 12));
+        const mist = ctx.createRadialGradient(0, 0, 4, 0, 0, mistR);
+        mist.addColorStop(0, "rgba(218, 255, 242, 0.34)");
+        mist.addColorStop(.55, "rgba(116, 232, 206, 0.22)");
+        mist.addColorStop(1, "rgba(70, 195, 178, 0)");
+        ctx.fillStyle = mist;
+        oval(ctx, 0, 0, mistR, mistR); ctx.fill();
         // 3 independent differential-speed animated wind ribbons spiraling inward!
         const speeds = [4.2, 7.4, 11.2];
         const radii = [r * .88, r * .58, r * .28];
@@ -1258,44 +1280,366 @@
       zephyr_cutting_storm_icon(ctx, e, time, t) {
         const r = e.radius, enter = easeOutCubic(Math.min(1, t * 3.5)), fade = t > .78 ? 1 - (t - .78) / .22 : 1;
         const alpha = enter * fade;
+        const funnelH = r * 1.45 * enter;
         ctx.save();
         ctx.globalAlpha *= alpha;
-        ctx.scale(enter, enter * .78);
 
-        // 1. Soft misty hurricane base + expanding cutting wind pulse rings
+        // 1. Breathing ground wind-mist shadow + expanding cutting pulse rings (no static spinning texture)
         ctx.save();
-        ctx.rotate(-time * 2.8);
-        ctx.globalAlpha = alpha * .46;
-        const baseSz = r * 2.05;
-        drawVfx(ctx, "zephyr", "vortex", -baseSz * .5, -baseSz * .5, baseSz, baseSz, .28);
+        ctx.scale(enter, enter * .72);
+        const mist = ctx.createRadialGradient(0, 0, 6, 0, 0, r * 1.05);
+        mist.addColorStop(0, "rgba(218, 255, 242, 0.36)");
+        mist.addColorStop(.58, "rgba(104, 224, 198, 0.20)");
+        mist.addColorStop(1, "rgba(62, 185, 165, 0)");
+        ctx.fillStyle = mist;
+        oval(ctx, 0, 0, r * 1.05, r * 1.05); ctx.fill();
+        for (let w = 0; w < 2; w++) {
+          const wt = (time * 2.1 + w * .5) % 1;
+          ctx.strokeStyle = w === 0 ? air.white : air.mint;
+          ctx.lineWidth = 2.8 * (1 - wt) + .5;
+          ctx.globalAlpha = alpha * (1 - wt) * .78;
+          oval(ctx, 0, 0, r * (.24 + .80 * wt), r * (.24 + .80 * wt)); ctx.stroke();
+        }
         ctx.restore();
 
-        for (let w = 0; w < 2; w++) {
-          const wt = (time * 1.9 + w * .5) % 1;
-          ctx.strokeStyle = w === 0 ? air.white : air.mint;
-          ctx.lineWidth = 2.6 * (1 - wt);
-          ctx.globalAlpha = alpha * (1 - wt) * .72;
-          oval(ctx, 0, 0, r * (.25 + .78 * wt), r * (.25 + .78 * wt)); ctx.stroke();
+        // 2. 5 stacked animated cyclone funnel wind-bands writhing upward with traveling wave!
+        for (let i = 0; i < 5; i++) {
+          const frac = i / 4;
+          const ry = -funnelH * (.06 + frac * .76);
+          const wx = Math.sin(time * 10 - i * .95) * (4 + frac * 10);
+          const radX = r * (.30 + frac * .62) * (1 + .09 * Math.sin(time * 15 + i));
+          const radY = radX * .36;
+          const a0 = -time * (8.5 + i * 1.6) + i * 1.4;
+          ctx.strokeStyle = i % 2 ? air.white : air.mint;
+          ctx.lineWidth = 3.4 - frac * .7;
+          ctx.lineCap = "round";
+          ctx.globalAlpha = alpha * (.86 - frac * .15);
+          ctx.beginPath(); ctx.ellipse(wx, ry, radX, radY, 0, a0, a0 + 2.35); ctx.stroke();
+          ctx.strokeStyle = air.teal;
+          ctx.lineWidth = 2.2 - frac * .4;
+          ctx.beginPath(); ctx.ellipse(wx, ry, radX * .88, radY * .88, 0, a0 + Math.PI, a0 + Math.PI + 1.85); ctx.stroke();
         }
 
-        // 2. 6 individual razor wind-scythes chasing around the perimeter with luminous cutting trails!
+        // 3. 6 razor wind-scythes spiraling around the storm with luminous cutting trails!
         const blades = 6;
-        const bSz = Math.max(46, r * .54);
+        const bSz = Math.max(44, r * .48);
         for (let i = 0; i < blades; i++) {
-          const a = i * circle / blades - time * 7.2;
-          const rad = r * (.84 + .10 * Math.sin(time * 12 + i * 2));
-          // Curved cutting ribbon wake trailing behind each scythe
+          const p = (time * 1.15 + i / blades) % 1;
+          const a = i * circle / blades - time * 7.8;
+          const rad = r * (.45 + .50 * Math.sin(p * Math.PI));
+          const py = -p * funnelH * .72;
+          const px = Math.cos(a) * rad, pyOff = py + Math.sin(a) * rad * .56;
           ctx.strokeStyle = i % 2 ? air.white : air.mint;
-          ctx.lineWidth = 3.4; ctx.lineCap = "round";
-          ctx.globalAlpha = alpha * .82;
-          ctx.beginPath(); ctx.arc(0, 0, rad, a + .12, a + .88); ctx.stroke();
-          // Individual high-bit wind slash sprite orbiting tangent
+          ctx.lineWidth = 3.0; ctx.lineCap = "round";
+          ctx.globalAlpha = alpha * Math.sin(p * Math.PI) * .85;
+          ctx.beginPath();
+          ctx.ellipse(0, py, rad, rad * .56, 0, a + .12, a + .82);
+          ctx.stroke();
           ctx.save();
-          ctx.translate(Math.cos(a) * rad, Math.sin(a) * rad);
+          ctx.translate(px, pyOff);
           ctx.rotate(a - Math.PI / 2);
-          ctx.globalAlpha = alpha;
-          drawVfx(ctx, "zephyr", "slash", -bSz * .5, -bSz * .5, bSz, bSz, .48);
+          ctx.globalAlpha = alpha * (.45 + .55 * Math.sin(p * Math.PI));
+          drawVfx(ctx, "zephyr", "slash", -bSz * .5, -bSz * .5, bSz, bSz, .46);
           ctx.restore();
+        }
+
+        // 4. Whipping wind sparks flying out from the cyclone
+        for (let i = 0; i < 8; i++) {
+          const p = (time * 1.7 + i * .125) % 1;
+          const ang = -time * 9 + i * circle / 8 + p * 3.8;
+          const dist = r * (.28 + p * .78);
+          ctx.globalAlpha = alpha * Math.sin(p * Math.PI) * .9;
+          ctx.fillStyle = i % 2 ? air.white : air.mint;
+          ctx.beginPath();
+          star(ctx, Math.cos(ang) * dist, -p * funnelH * .82 + Math.sin(ang) * dist * .45, 4.5 * (1 - p * .4));
+          ctx.fill();
+        }
+        ctx.restore();
+      },
+      // ==================== FROST (ICE GOD) 8 ATTACKS ====================
+      frost_ice_shard(ctx, e, time, t) {
+        const len = e.radius, fade = 1 - Math.pow(t, 2);
+        ctx.save();
+        ctx.rotate(e.facing || 0);
+        ctx.globalAlpha *= fade;
+        const fly = easeOutCubic(Math.min(1, t * 2.2));
+        drawVfx(ctx, "frost", "lance", len * (.08 + fly * .25), -36, len * .82, 72, .55);
+        ctx.restore();
+      },
+      frost_blizzard_nova(ctx, e, time, t) {
+        const r = e.radius, pop = easeOutCubic(Math.min(1, t * 2.6)), fade = 1 - Math.pow(t, 2.1);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.scale(1, .80);
+        // Expanding frost aura + twin crystalline shockwaves (no static spinning ring)
+        const g = ctx.createRadialGradient(0, 0, r * .12, 0, 0, r * (.35 + .68 * pop));
+        g.addColorStop(0, "rgba(220, 250, 255, 0.38)");
+        g.addColorStop(.65, "rgba(110, 224, 255, 0.24)");
+        g.addColorStop(1, "rgba(62, 165, 225, 0)");
+        ctx.fillStyle = g;
+        oval(ctx, 0, 0, r * (.35 + .68 * pop), r * (.35 + .68 * pop)); ctx.fill();
+        for (let w = 0; w < 2; w++) {
+          const wt = Math.max(0, Math.min(1, (t - w * .14) / .78));
+          if (wt <= 0) continue;
+          const wr = r * (.22 + .82 * easeOutCubic(wt));
+          ctx.strokeStyle = w === 0 ? "#e8fbff" : "#7ce8ff";
+          ctx.lineWidth = (4.5 - w * 1.4) * (1 - wt) + 1;
+          ctx.globalAlpha = fade * (1 - wt * .7);
+          oval(ctx, 0, 0, wr, wr); ctx.stroke();
+        }
+        // 8 ice-lance shards bursting radially outward!
+        for (let i = 0; i < 8; i++) {
+          const a = i * circle / 8 + .2;
+          const d = r * (.20 + .72 * pop);
+          ctx.save();
+          ctx.rotate(a);
+          ctx.globalAlpha = fade * .9;
+          drawVfx(ctx, "frost", "lance", d - 20, -13, 44, 26, .48);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      frost_icicle_rain(ctx, e, time, t) {
+        const r = e.radius, fade = 1 - Math.pow(t, 2.5);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        for (let i = 0; i < 5; i++) {
+          const st = Math.max(0, Math.min(1, (t - i * .09) / .55));
+          if (st <= 0) continue;
+          const a = i * 1.37 + (e.pulse || 0), d = r * (.22 + (i % 3) * .25);
+          const tx = Math.cos(a) * d, ty = Math.sin(a) * d * .78;
+          const drop = (1 - easeOutCubic(Math.min(1, st * 2))) * 88;
+          ctx.save();
+          ctx.translate(tx, ty - drop);
+          ctx.rotate(Math.PI / 2);
+          drawVfx(ctx, "frost", "lance", -28, -16, 56, 32, .45);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      frost_orbital_crystals(ctx, e, time, t) {
+        const pts = e.points || [{ x: e.x, y: e.y }];
+        ctx.save();
+        ctx.globalAlpha *= (1 - t * .5);
+        for (let i = 0; i < pts.length; i++) {
+          const ox = pts[i].x - e.x, oy = pts[i].y - e.y;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(time * 6 + i * 2.1);
+          drawVfx(ctx, "frost", "lance", -26, -15, 52, 30, .55);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      frost_ice_golem(ctx, e, time, t) {
+        const bob = Math.sin(time * 6) * 5, fade = t > .78 ? 1 - (t - .78) / .22 : Math.min(1, t * 4);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        drawVfx(ctx, "frost", "ring", -46, -24, 92, 58, .35);
+        drawVfx(ctx, "frost", "elemental", -44, -68 + bob, 88, 88, .48);
+        ctx.restore();
+      },
+      frost_frozen_path(ctx, e, time, t) {
+        const r = e.radius, fade = 1 - Math.pow(t, 2);
+        ctx.save();
+        ctx.globalAlpha *= fade * .92;
+        ctx.scale(1, .76);
+        // Stationary crystalline frost patch + rising frost sparkles (no spinning ground texture)
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+        g.addColorStop(0, "rgba(210, 248, 255, 0.42)");
+        g.addColorStop(.62, "rgba(108, 218, 255, 0.26)");
+        g.addColorStop(1, "rgba(56, 150, 210, 0)");
+        ctx.fillStyle = g;
+        oval(ctx, 0, 0, r, r); ctx.fill();
+        ctx.strokeStyle = "#b8f4ff"; ctx.lineWidth = 2.2;
+        oval(ctx, 0, 0, r * .86, r * .86); ctx.stroke();
+        // 6 shimmering ice facets & rising snow crystals
+        for (let i = 0; i < 6; i++) {
+          const p = (time * 1.3 + i * .166) % 1;
+          const a = i * circle / 6 + .4;
+          const d = r * (.35 + (i % 3) * .20);
+          ctx.fillStyle = i % 2 ? "#ffffff" : "#9aefff";
+          ctx.globalAlpha = fade * Math.sin(p * Math.PI) * .95;
+          ctx.beginPath(); star(ctx, Math.cos(a) * d, Math.sin(a) * d - p * 18, 5.5); ctx.fill();
+        }
+        ctx.restore();
+      },
+      frost_glacier_spike(ctx, e, time, t) {
+        const r = e.radius, pop = easeOutBack(Math.min(1, t * 3.5)), fade = t > .72 ? 1 - (t - .72) / .28 : 1;
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        const sz = r * 2.1 * pop;
+        drawVfx(ctx, "frost", "spikes", -sz * .5, -sz * .72, sz, sz, .52);
+        ctx.restore();
+      },
+      frost_breath(ctx, e, time, t) {
+        const len = e.radius, fade = 1 - Math.pow(t, 2.2);
+        ctx.save();
+        ctx.rotate(e.facing || 0);
+        ctx.globalAlpha *= fade;
+        for (let i = -1; i <= 1; i++) {
+          ctx.save();
+          ctx.rotate(i * .24);
+          drawVfx(ctx, "frost", "lance", 16, -26, len * .88, 52, .45);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      // ==================== VOLT (LIGHTNING GOD) 8 ATTACKS ====================
+      volt_chain_lightning(ctx, e, time, t) {
+        const len = e.radius, fade = 1 - Math.pow(t, 1.8);
+        ctx.save();
+        ctx.rotate(e.facing || 0);
+        ctx.globalAlpha *= fade;
+        drawVfx(ctx, "volt", "beam", 8, -36, len * .96, 72, .65);
+        ctx.restore();
+      },
+      volt_thunder_ring(ctx, e, time, t) {
+        const r = e.radius, fade = 1 - Math.pow(t, 2.2);
+        const segs = 24, jitterSeed = Math.floor(time * 24);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.scale(1, .82);
+        // Live crackling jagged lightning ring (dynamic per-frame electric arcs, no static spinning sticker)
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        for (let pass = 0; pass < 2; pass++) {
+          ctx.strokeStyle = pass === 0 ? "#ffd948" : "#fffbe0";
+          ctx.lineWidth = pass === 0 ? 5.5 : 2.2;
+          ctx.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const a = (i / segs) * circle + time * 1.4;
+            const jag = Math.sin(i * 7.3 + jitterSeed * 2.9 + pass) * 9;
+            const px = Math.cos(a) * (r + jag), py = Math.sin(a) * (r + jag);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath(); ctx.stroke();
+        }
+        for (let i = 0; i < 6; i++) {
+          const a = i * circle / 6 - time * 5.2;
+          ctx.fillStyle = "#fff8cc";
+          ctx.beginPath(); star(ctx, Math.cos(a) * r, Math.sin(a) * r, 7 + Math.sin(time * 22 + i) * 2.5); ctx.fill();
+        }
+        ctx.restore();
+      },
+      volt_lightning_strike(ctx, e, time, t) {
+        const r = e.radius, fade = 1 - Math.pow(t, 2.1);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        const sz = r * 2.4;
+        drawVfx(ctx, "volt", "strike", -sz * .5, -sz * .78, sz, sz, .72);
+        ctx.restore();
+      },
+      volt_orbital_sparks(ctx, e, time, t) {
+        const pts = e.points || [{ x: e.x, y: e.y }];
+        ctx.save();
+        ctx.globalAlpha *= (1 - t * .45);
+        for (let i = 0; i < pts.length; i++) {
+          const ox = pts[i].x - e.x, oy = pts[i].y - e.y;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(time * 9 + i * 2);
+          drawVfx(ctx, "volt", "ring", -22, -22, 44, 44, .65);
+          ctx.restore();
+        }
+        ctx.restore();
+      },
+      volt_storm_elemental(ctx, e, time, t) {
+        const bob = Math.sin(time * 8) * 5, fade = t > .78 ? 1 - (t - .78) / .22 : Math.min(1, t * 4);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        drawVfx(ctx, "volt", "ring", -46, -24, 92, 58, .4);
+        drawVfx(ctx, "volt", "elemental", -46, -70 + bob, 92, 92, .58);
+        ctx.restore();
+      },
+      volt_electric_trail(ctx, e, time, t) {
+        const r = e.radius, fade = 1 - Math.pow(t, 2);
+        const step = Math.floor(time * 20);
+        ctx.save();
+        ctx.globalAlpha *= fade * .94;
+        ctx.scale(1, .78);
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+        g.addColorStop(0, "rgba(255, 244, 150, 0.36)");
+        g.addColorStop(.6, "rgba(255, 210, 62, 0.18)");
+        g.addColorStop(1, "rgba(255, 180, 30, 0)");
+        ctx.fillStyle = g;
+        oval(ctx, 0, 0, r, r); ctx.fill();
+        // 3 live crackling static arcs jumping across the ground patch
+        ctx.lineCap = "round";
+        for (let k = 0; k < 3; k++) {
+          const a0 = k * 2.1 + step * .7, a1 = a0 + 2.4;
+          const x0 = Math.cos(a0) * r * .72, y0 = Math.sin(a0) * r * .72;
+          const x1 = Math.cos(a1) * r * .72, y1 = Math.sin(a1) * r * .72;
+          const mx = (x0 + x1) * .5 + Math.sin(step * 4.1 + k * 3) * 14;
+          const my = (y0 + y1) * .5 + Math.cos(step * 3.7 + k * 2) * 12;
+          ctx.strokeStyle = "#ffd84d"; ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(mx, my); ctx.lineTo(x1, y1); ctx.stroke();
+          ctx.strokeStyle = "#fffbe6"; ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        ctx.restore();
+      },
+      volt_ball_lightning(ctx, e, time, t) {
+        const r = e.radius, pop = easeOutCubic(Math.min(1, t * 3)), fade = 1 - Math.pow(t, 2.1);
+        const step = Math.floor(time * 24);
+        const coreR = r * (.26 + .12 * Math.sin(time * 26)) * (.5 + .5 * pop);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        // Pulsing plasma orb core + 5 live flickering jagged lightning tendrils!
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r * (.42 + .58 * pop));
+        g.addColorStop(0, "rgba(255, 255, 240, 0.92)");
+        g.addColorStop(.32, "rgba(255, 224, 86, 0.65)");
+        g.addColorStop(.72, "rgba(255, 180, 32, 0.22)");
+        g.addColorStop(1, "rgba(255, 160, 20, 0)");
+        ctx.fillStyle = g;
+        oval(ctx, 0, 0, r * (.42 + .58 * pop), r * (.42 + .58 * pop)); ctx.fill();
+        ctx.lineCap = "round";
+        for (let i = 0; i < 5; i++) {
+          const a = i * circle / 5 + step * .95;
+          const len = r * (.48 + .48 * pop);
+          const midA = a + Math.sin(step * 3.3 + i * 2) * .28;
+          ctx.strokeStyle = "#ffd948"; ctx.lineWidth = 3.8;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(midA) * len * .52, Math.sin(midA) * len * .52);
+          ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#ffffff";
+        oval(ctx, 0, 0, coreR, coreR); ctx.fill();
+        ctx.restore();
+      },
+      volt_thunder_nova(ctx, e, time, t) {
+        const r = e.radius, pop = easeOutCubic(Math.min(1, t * 2.5)), fade = 1 - Math.pow(t, 2);
+        const step = Math.floor(time * 22);
+        ctx.save();
+        ctx.globalAlpha *= fade;
+        ctx.scale(1, .80);
+        // 2 staggered expanding electric shockwave rings + 8 radial jagged bolts!
+        for (let w = 0; w < 2; w++) {
+          const wt = Math.max(0, Math.min(1, (t - w * .15) / .78));
+          if (wt <= 0) continue;
+          const wr = r * (.24 + .80 * easeOutCubic(wt));
+          ctx.strokeStyle = w === 0 ? "#fff9d4" : "#ffd644";
+          ctx.lineWidth = (4.8 - w * 1.4) * (1 - wt) + 1;
+          ctx.globalAlpha = fade * (1 - wt * .65);
+          oval(ctx, 0, 0, wr, wr); ctx.stroke();
+        }
+        ctx.lineCap = "round";
+        for (let i = 0; i < 8; i++) {
+          const a = i * circle / 8 + (step % 3) * .08;
+          const d0 = r * .18, d1 = r * (.35 + .65 * pop);
+          const ma = a + Math.sin(step * 4 + i * 2.3) * .18;
+          ctx.strokeStyle = "#ffd84d"; ctx.lineWidth = 3.4 * (1 - t * .5);
+          ctx.globalAlpha = fade * .95;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * d0, Math.sin(a) * d0);
+          ctx.lineTo(Math.cos(ma) * (d0 + d1) * .5, Math.sin(ma) * (d0 + d1) * .5);
+          ctx.lineTo(Math.cos(a) * d1, Math.sin(a) * d1);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.4;
+          ctx.stroke();
         }
         ctx.restore();
       },

@@ -1,0 +1,67 @@
+{
+    "schemaVersion":  1,
+    "id":  "hero_necromancer_weapon_vfx_v01",
+    "assetId":  "hero_necromancer_weapon_vfx",
+    "image":  "hero_necromancer_weapon_vfx_v01.png",
+    "frameWidth":  256,
+    "frameHeight":  256,
+    "columns":  4,
+    "rows":  1,
+    "padding":  0,
+    "stride":  256,
+    "frameCount":  4,
+    "imageWidth":  1024,
+    "imageHeight":  256,
+    "pivot":  {
+                  "x":  128,
+                  "y":  128
+              },
+    "clips":  {
+                  "projectile":  {
+                                     "name":  "projectile",
+                                     "direction":  "omni",
+                                     "fps":  12,
+                                     "loop":  true,
+                                     "frames":  [
+                                                    0,
+                                                    1,
+                                                    2,
+                                                    3
+                                                ],
+                                     "events":  [
+
+                                                ]
+                                 }
+              },
+    "frames":  [
+                   {
+                       "index":  0,
+                       "x":  0,
+                       "y":  0,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  1,
+                       "x":  256,
+                       "y":  0,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  2,
+                       "x":  512,
+                       "y":  0,
+                       "width":  256,
+                       "height":  256
+                   },
+                   {
+                       "index":  3,
+                       "x":  768,
+                       "y":  0,
+                       "width":  256,
+                       "height":  256
+                   }
+               ],
+    "derivedFrom":  "public/assets/atlases/forest_mushroom_shot_kenney_v02.png"
+}

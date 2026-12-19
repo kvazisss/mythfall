@@ -6,7 +6,7 @@
 
   const options={quality:"high",numbers:true,shake:false,reduced:false,zoom:1.12};
   const sizes = {
-    knight: .56, archer: .56, mage: .56, druid: .56, summon: .79,
+    knight: .56, archer: .56, mage: .56, druid: .56, berserker: .60, assassin: .56, necromancer: .58, summon: .79,
     slime: .42, wolf: .47, golem: .58, shooter: .44, bomb: .48,
     witch: .46, spirit: .48, fairy: .43, boar: .55, beetle: .41,
     king: .53, alpha: .58, colossus: .56, ent: .46,
@@ -104,7 +104,10 @@
     }
     // Blend in a transparent layer so overlapping poses retain a solid silhouette.
     const parts = [[pose.id, pose.first, (1 - pose.mix) * fade], [pose.id, pose.next, pose.mix * fade]];
-    if (previous) parts.push([previous.id, previous.first, 1 - fade]);
+    if (previous) {
+      parts.push([previous.id,previous.first,(1-previous.mix)*(1-fade)]);
+      if(previous.mix) parts.push([previous.id,previous.next,previous.mix*(1-fade)]);
+    }
     let left = 0, top = 0, right = 0, bottom = 0;
     for (const [id, index] of parts) {
       const sheet = library[id], f = sheet.frames[index], pivot = f.pivot ?? sheet.pivot;
@@ -764,17 +767,105 @@
     state.clock += dt;
     return state;
   }
+  const skeletonImg = (() => { const i = new Image(); i.onload = () => {}; i.src = "../public/assets/atlases/summon_skeleton_v01.png"; return i; })();
+
+  function skeleton(ctx, sk, now) {
+    if (!skeletonImg.complete || !skeletonImg.naturalWidth) return false;
+    const prevTime = actors.get(sk)?.time ?? now;
+    const dt = Math.min(.05, Math.max(0, now - prevTime));
+    const state = renderPosition(sk, now, dt);
+    const face = sk.facing < 0 ? -1 : 1;
+    const phase = state.clock * 11 + (sk.phase ?? 0);
+
+    // Smooth spawn rise (first 0.28s) & expiry fade-out (last 0.35s)
+    const spawnAge = sk.spawnAt !== undefined ? Math.max(0, now - sk.spawnAt) : 1;
+    const spawnT = Math.min(1, spawnAge / .28);
+    const spawnEase = spawnT < 1 ? (1 - Math.pow(1 - spawnT, 3)) : 1;
+    const fadeOut = Math.max(0, Math.min(1, (sk.expires - now) / .35));
+    const alpha = Math.max(0, Math.min(1, spawnEase * fadeOut));
+    if (alpha <= .01) return true;
+
+    // Walk hop + waddle tilt + squash-stretch, or gentle idle breathing
+    const stepWave = Math.sin(phase);
+    const hop = state.moving ? Math.abs(stepWave) * 5.2 : 0;
+    const tilt = state.moving ? stepWave * .13 : Math.sin(state.clock * 3.5 + (sk.phase ?? 0)) * .03;
+    let sx = state.moving ? (1 + (Math.abs(stepWave) - .5) * .12) : (1 - Math.sin(state.clock * 4 + (sk.phase ?? 0)) * .025);
+    let sy = state.moving ? (1 - (Math.abs(stepWave) - .5) * .12) : (1 + Math.sin(state.clock * 4 + (sk.phase ?? 0)) * .035);
+    sy *= .18 + .82 * spawnEase;
+    sx *= 1.18 - .18 * spawnEase;
+
+    // Melee strike windup -> lunge -> follow-through (0.26s)
+    const strikeAge = sk.strikeAt !== undefined ? (now - sk.strikeAt) : 9;
+    const strikeP = (strikeAge >= 0 && strikeAge < .26) ? (strikeAge / .26) : 0;
+    let lunge = 0, strikeRot = 0;
+    if (strikeP > 0) {
+      if (strikeP < .25) {
+        const w = strikeP / .25;
+        lunge = -3.5 * w;
+        strikeRot = -.18 * w;
+      } else {
+        const s = Math.sin(((strikeP - .25) / .75) * Math.PI);
+        lunge = 8.5 * s;
+        strikeRot = .30 * s;
+      }
+    }
+
+    ctx.save();
+    // Subtle spectral spawn ring during rise
+    if (spawnT < 1 && !options.reduced) {
+      ctx.save();
+      ctx.globalAlpha = (1 - spawnT) * .75;
+      ctx.strokeStyle = "#5cffc4";
+      ctx.lineWidth = 2;
+      ellipse(ctx, state.x, state.y, 8 + spawnT * 14, 4 + spawnT * 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const sinkY = (1 - fadeOut) * 6;
+    ctx.translate(state.x + face * lunge, state.y - hop + sinkY);
+    ctx.rotate(face * (tilt + strikeRot));
+    ctx.scale(face * sx, sy);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(skeletonImg, 0, 0, 128, 128, -24, -44, 48, 48);
+
+    // Clean mini spectral sword-arc right on strike peak
+    if (strikeP >= .22 && strikeP <= .85 && !options.reduced) {
+      const arcP = (strikeP - .22) / .63;
+      ctx.globalAlpha = Math.sin(arcP * Math.PI) * .85 * alpha;
+      ctx.strokeStyle = "#7bffcf";
+      ctx.lineWidth = 3.2 * (1 - arcP) + 1;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(6, -18, 22, -.95 + arcP * .45, .85 + arcP * .35);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return true;
+  }
+
   function unit(ctx,unit,state,now,role,swing,active,playerHit=false,deathAge=null) {
     const { x: drawX, y: drawY } = state;
-    let id=role, dir=state.dir, anim=state.moving?"walk":"idle", t=state.clock;
+    const isFrozen = unit.frozenUntil > now;
+    if (isFrozen) {
+      if (state.frozenClock === undefined) state.frozenClock = state.clock;
+    } else if (state.frozenClock !== undefined) {
+      state.frozenClock = undefined;
+    }
+    let id=role, dir=state.dir, anim=state.moving && !isFrozen ? "walk" : "idle", t=isFrozen ? state.frozenClock : state.clock;
+    // A melee swing can arrive on the same tick as a dash or a rage cast.
+    const cast=unit.castPose;
+    const axe=unit.heroCue?.hand && unit.heroCue.started>=cast?.started;
+    const cue=cast && !axe && now-cast.started<.32 ? cast : unit.heroCue;
+    const action=cue?.hand==="right"?"attack_right":cue?.action;
+    const rate=cue?.window ? Math.max(1,duration(role,action+"_"+dir)/cue.window) : 1;
     if(deathAge !== null) {
       anim="death"; t=deathAge;
       dir=state.pose?.key.split("_").at(-1) ?? dir;
     } else if(unit.hitAt !== undefined && now - unit.hitAt < duration(role,"hit_"+dir)) {
       anim="hit"; t=now-unit.hitAt;
-    } else if(unit.heroCue && now-unit.heroCue.started < duration(role,unit.heroCue.action+"_"+dir)) {
-      const cue=unit.heroCue;
-      anim=cue.action; t=now-cue.started;
+    } else if(cue && (now-cue.started)*rate < duration(role,action+"_"+dir)) {
+      anim=action; t=(now-cue.started)*rate;
       if(cue.angle !== undefined) dir=facing(cue.angle);
     } else if(role==="knight" && swing) {
       dir=facing(swing.arc); anim="attack"; t=swing.max-swing.ttl;
@@ -829,8 +920,10 @@
       state.outgoing = state.pose;
       state.transitionStart = state.clock;
     }
-    state.pose = { ...pose, first: pose.mix < .5 ? pose.first : pose.next };
-    const fade = state.outgoing ? Math.min(1, (state.clock - state.transitionStart) / .065) : 1;
+    state.pose = pose;
+    const transition = anim==="hit" ? .035 : action==="attack" && cue?.window ? Math.min(.065,cue.window*.25) : .065;
+    const u = state.outgoing ? Math.min(1, (state.clock - state.transitionStart) / transition) : 1;
+    const fade = u*u*(3-2*u);
     if (fade === 1) state.outgoing = null;
     const flash=unit.hit>.052 || now-unit.hitAt<.075;
     return drawPose(ctx,pose,state.outgoing,fade,drawX,drawY,scale,unit.kind==="mob",flash);
@@ -1566,6 +1659,70 @@
         ellipse(ctx, e.x + Math.cos(a) * d, e.y - 12 + Math.sin(a) * d * .6, 3.2 * (1 - t), 1.6 * (1 - t));
         ctx.fill();
       }
+    } else if (e.impactFx === "berserker") {
+      ctx.translate(e.x, e.y - 12);
+      ctx.rotate(e.angle ?? 0);
+      ctx.globalAlpha = (1 - t) * (options.reduced ? .6 : .95);
+      forestLight(ctx, 0, 0, 18 + t * 14, "#ff5c1a66");
+      ctx.strokeStyle = "#ff7828";
+      ctx.lineWidth = 4.2 * (1 - t) + 1;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-10 - t * 6, -9 - t * 4);
+      ctx.lineTo(12 + t * 8, 9 + t * 4);
+      ctx.stroke();
+      ctx.strokeStyle = "#fff1b5";
+      ctx.lineWidth = 1.8 * (1 - t) + .5;
+      ctx.stroke();
+      if (!options.reduced) {
+        ctx.fillStyle = "#ffd670";
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI / 2) + .45 + t * .8;
+          const d = 5 + t * 18;
+          spark(ctx, Math.cos(a) * d, Math.sin(a) * d, 4.2 * (1 - t));
+        }
+        ctx.fill();
+      }
+    } else if (e.impactFx === "assassin") {
+      ctx.translate(e.x, e.y - 12);
+      ctx.rotate(e.angle ?? 0);
+      ctx.globalAlpha = 1 - t;
+      const s = 9 + t * 9;
+      ctx.lineCap = "round";
+      for (const dir of [1, -1]) {
+        ctx.strokeStyle = "#14e8b4";
+        ctx.lineWidth = 3.2 * (1 - t) + .8;
+        ctx.beginPath();
+        ctx.moveTo(-s, -s * .72 * dir);
+        ctx.lineTo(s, s * .72 * dir);
+        ctx.stroke();
+        ctx.strokeStyle = "#e8fff9";
+        ctx.lineWidth = 1.4 * (1 - t) + .4;
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#b8fff0";
+      ctx.beginPath();
+      spark(ctx, 0, 0, 6.5 * (1 - t));
+      ctx.fill();
+    } else if (e.impactFx === "necromancer") {
+      ctx.globalAlpha = (1 - t) * (options.reduced ? .6 : .95);
+      const r = 8 + t * 20;
+      forestLight(ctx, e.x, e.y - 12, r * 1.15, "#2bf5a855");
+      ctx.strokeStyle = "#48ffbe";
+      ctx.lineWidth = 2.4 * (1 - t) + .6;
+      ellipse(ctx, e.x, e.y - 12, r, r * .64);
+      ctx.stroke();
+      if (!options.reduced) {
+        ctx.fillStyle = "#d8fff0";
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + t * 1.4;
+          const d = 6 + t * 16;
+          spark(ctx, e.x + Math.cos(a) * d, e.y - 12 + Math.sin(a) * d * .6 - t * 10, 4.2 * (1 - t));
+        }
+        ctx.fill();
+      }
     } else if (e.impactFx === "ricochet") {
       ctx.globalAlpha = 1 - t;
       ctx.strokeStyle = "#ffe885";
@@ -1593,28 +1750,249 @@
     if (!frozen && !stunned && !moveSlow && !attackSlow && !burn) return;
     ctx.save();
     if (frozen) {
-      ctx.fillStyle = "#8ce5ff55";
-      ctx.strokeStyle = "#d6f7ff";
-      ctx.lineWidth = 1.8;
-      ellipse(ctx, x, y + 1, r + 4, r * .46 + 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#b8f2ffaa";
-      for (const side of [-1, 0, 1]) {
-        const cx = x + side * r * .55, h = side === 0 ? 13 : 9;
-        ctx.beginPath();
-        ctx.moveTo(cx - 4, y + 2);
-        ctx.lineTo(cx, y - h);
-        ctx.lineTo(cx + 4, y + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+      if (enemy._freezeStart === undefined || now - enemy._freezeStart > 12 || enemy._freezeEnd !== enemy.frozenUntil) {
+        if (enemy._freezeStart === undefined || now > (enemy._freezeEnd ?? 0) + 0.05) enemy._freezeStart = now;
+        enemy._freezeEnd = enemy.frozenUntil;
       }
-    } else if (moveSlow || attackSlow) {
-      ctx.strokeStyle = moveSlow ? "#69d8ed" : "#76caff";
-      ctx.lineWidth = 2;
-      ellipse(ctx, x, y + 1, r + 3, r * .45 + 2);
+      const age = Math.max(0, now - enemy._freezeStart);
+      const rem = Math.max(0, enemy.frozenUntil - now);
+      // Elastic freeze-in pop (0 -> 0.16s) + subtle thaw tremor (last 0.36s)
+      const pop = age < 0.16 ? Math.sin((age / 0.16) * Math.PI * 0.68) / Math.sin(Math.PI * 0.68) : 1;
+      const thaw = rem < 0.36 ? 1 - rem / 0.36 : 0;
+      const shakeX = thaw > 0 ? Math.sin(now * 62 + enemy.x) * (1.1 + thaw * 1.3) : 0;
+      const shimmer = 0.5 + 0.5 * Math.sin(now * 2.8 + enemy.x * 0.05);
+
+      const ink = "#172840";
+      const w = Math.max(15, r * 1.18);
+      const h = Math.max(24, r * 1.95);
+
+      ctx.save();
+      ctx.translate(x + shakeX, y + 2);
+      ctx.scale(0.86 + 0.14 * pop, Math.max(0.18, pop));
+
+      // 1. Hand-painted faceted ice base slab (3D rim + dark cartoon ink outline)
+      ctx.beginPath();
+      ctx.moveTo(-w * 1.05, 2);
+      ctx.lineTo(-w * 0.72, 7.5);
+      ctx.lineTo(w * 0.68, 8);
+      ctx.lineTo(w * 1.08, 1.5);
+      ctx.lineTo(w * 0.76, -5.2);
+      ctx.lineTo(-w * 0.78, -5.6);
+      ctx.closePath();
+      ctx.fillStyle = "#2b6399";
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = ink;
       ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-w * 1.02, -0.5);
+      ctx.lineTo(-w * 0.68, 4.4);
+      ctx.lineTo(w * 0.66, 4.8);
+      ctx.lineTo(w * 1.03, -0.8);
+      ctx.lineTo(w * 0.72, -5.0);
+      ctx.lineTo(-w * 0.74, -5.3);
+      ctx.closePath();
+      const baseGrad = ctx.createLinearGradient(0, -5, 0, 5);
+      baseGrad.addColorStop(0, "rgba(196, 245, 255, 0.88)");
+      baseGrad.addColorStop(1, "rgba(86, 178, 232, 0.86)");
+      ctx.fillStyle = baseGrad;
+      ctx.fill();
+
+      // 2. Main translucent cel-shaded ice block encasing the enemy
+      const topL = -w * 0.64, topR = w * 0.56, midL = -w * 0.92, midR = w * 0.90;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.78, 2);
+      ctx.lineTo(midL, -h * 0.48);
+      ctx.lineTo(topL, -h * 0.96);
+      ctx.lineTo(w * 0.04, -h * 1.08);
+      ctx.lineTo(topR, -h * 0.92);
+      ctx.lineTo(midR, -h * 0.44);
+      ctx.lineTo(w * 0.78, 2);
+      ctx.closePath();
+      const bodyGrad = ctx.createLinearGradient(-w, -h, w, 2);
+      bodyGrad.addColorStop(0, "rgba(218, 250, 255, 0.54)");
+      bodyGrad.addColorStop(0.52, "rgba(116, 212, 248, 0.34)");
+      bodyGrad.addColorStop(1, "rgba(42, 118, 184, 0.44)");
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      // Left bright facet (cel-shaded highlight plane)
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.78, 2);
+      ctx.lineTo(midL, -h * 0.48);
+      ctx.lineTo(topL, -h * 0.96);
+      ctx.lineTo(-w * 0.22, -h * 0.74);
+      ctx.lineTo(-w * 0.32, 2);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(232, 252, 255, 0.36)";
+      ctx.fill();
+
+      // Right shadow facet
+      ctx.beginPath();
+      ctx.moveTo(w * 0.34, 2);
+      ctx.lineTo(w * 0.38, -h * 0.68);
+      ctx.lineTo(topR, -h * 0.92);
+      ctx.lineTo(midR, -h * 0.44);
+      ctx.lineTo(w * 0.78, 2);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(28, 86, 148, 0.34)";
+      ctx.fill();
+
+      // Top crown bevel highlight
+      ctx.beginPath();
+      ctx.moveTo(topL, -h * 0.96);
+      ctx.lineTo(w * 0.04, -h * 1.08);
+      ctx.lineTo(topR, -h * 0.92);
+      ctx.lineTo(w * 0.08, -h * 0.78);
+      ctx.lineTo(-w * 0.22, -h * 0.74);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(246, 254, 255, 0.58)";
+      ctx.fill();
+
+      // Animated diagonal glossy sheen inside the ice block
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.78, 2);
+      ctx.lineTo(midL, -h * 0.48);
+      ctx.lineTo(topL, -h * 0.96);
+      ctx.lineTo(w * 0.04, -h * 1.08);
+      ctx.lineTo(topR, -h * 0.92);
+      ctx.lineTo(midR, -h * 0.44);
+      ctx.lineTo(w * 0.78, 2);
+      ctx.closePath();
+      ctx.clip();
+      const sweep = -w * 0.9 + shimmer * w * 1.1;
+      ctx.fillStyle = "rgba(255, 255, 255, " + (0.20 + shimmer * 0.14).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.moveTo(sweep, -h * 1.15);
+      ctx.lineTo(sweep + w * 0.28, -h * 1.15);
+      ctx.lineTo(sweep - w * 0.26, 4);
+      ctx.lineTo(sweep - w * 0.54, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Cartoon ink outline around the ice block
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.78, 2);
+      ctx.lineTo(midL, -h * 0.48);
+      ctx.lineTo(topL, -h * 0.96);
+      ctx.lineTo(w * 0.04, -h * 1.08);
+      ctx.lineTo(topR, -h * 0.92);
+      ctx.lineTo(midR, -h * 0.44);
+      ctx.lineTo(w * 0.78, 2);
+      ctx.closePath();
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+
+      // Inner facet ridge lines (hand-painted crystal look)
+      ctx.beginPath();
+      ctx.moveTo(topL, -h * 0.96);
+      ctx.lineTo(-w * 0.22, -h * 0.74);
+      ctx.lineTo(w * 0.38, -h * 0.68);
+      ctx.lineTo(topR, -h * 0.92);
+      ctx.moveTo(-w * 0.22, -h * 0.74);
+      ctx.lineTo(-w * 0.32, 1);
+      ctx.strokeStyle = "rgba(235, 253, 255, 0.72)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      // 3. Asymmetric foreground faceted crystal shards at base (2-tone cel-shaded + ink outline)
+      const drawShard = (sx, sy, sw, sh, tilt) => {
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(tilt);
+        // Light left half
+        ctx.beginPath();
+        ctx.moveTo(-sw, 0);
+        ctx.lineTo(0, -sh);
+        ctx.lineTo(0, 1.5);
+        ctx.closePath();
+        ctx.fillStyle = "#c9f6ff";
+        ctx.fill();
+        // Shadow right half
+        ctx.beginPath();
+        ctx.moveTo(0, -sh);
+        ctx.lineTo(sw, 0);
+        ctx.lineTo(0, 1.5);
+        ctx.closePath();
+        ctx.fillStyle = "#5cb4e6";
+        ctx.fill();
+        // Ink border
+        ctx.beginPath();
+        ctx.moveTo(-sw, 0);
+        ctx.lineTo(0, -sh);
+        ctx.lineTo(sw, 0);
+        ctx.lineTo(0, 1.8);
+        ctx.closePath();
+        ctx.lineWidth = 1.9;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawShard(-w * 0.72, 3.2, Math.max(4.5, w * 0.24), Math.max(10, h * 0.34), -0.34);
+      drawShard(w * 0.74, 2.8, Math.max(4.2, w * 0.22), Math.max(9.5, h * 0.31), 0.38);
+      drawShard(w * 0.14, 4.4, Math.max(3.6, w * 0.18), Math.max(7.5, h * 0.23), 0.12);
+
+      // 4. Cracking lines during thaw (last 0.36s)
+      if (thaw > 0.05) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, thaw * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.12, -h * 0.82);
+        ctx.lineTo(w * 0.06, -h * 0.56);
+        ctx.lineTo(-w * 0.16, -h * 0.34);
+        ctx.lineTo(w * 0.08, -h * 0.12);
+        ctx.moveTo(w * 0.06, -h * 0.56);
+        ctx.lineTo(w * 0.34, -h * 0.44);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+        ctx.strokeStyle = "#f2feff";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Floating animated frost sparkles
+      if (!options.reduced) {
+        for (let i = 0; i < 3; i++) {
+          const ph = (now * 1.55 + i * 0.33 + enemy.x * 0.01) % 1;
+          const a = i * 2.1 + now * 0.9;
+          const fx = Math.cos(a) * (w * 0.78);
+          const fy = -h * 0.18 - ph * (h * 0.78);
+          ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          spark(ctx, fx, fy, 3.2 * (0.65 + 0.35 * Math.sin(ph * Math.PI)));
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    } else if (moveSlow || attackSlow) {
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = "#172840aa";
+      ellipse(ctx, x, y + 1, r + 3.5, r * .46 + 2);
+      ctx.stroke();
+      ctx.strokeStyle = moveSlow ? "#8eeeff" : "#80ccff";
+      ctx.lineWidth = 1.6;
+      ellipse(ctx, x, y + 1, r + 3.5, r * .46 + 2);
+      ctx.stroke();
+      if (!options.reduced) {
+        for (let i = 0; i < 2; i++) {
+          const a = now * 1.8 + i * Math.PI + enemy.x * 0.03;
+          ctx.fillStyle = "#dcf9ff";
+          ctx.beginPath();
+          spark(ctx, x + Math.cos(a) * (r + 3.5), y + 1 + Math.sin(a) * (r * .46 + 2), 2.5);
+          ctx.fill();
+        }
+      }
     }
     if (burn) {
       ctx.strokeStyle = "#ff8c38";
@@ -1691,8 +2069,113 @@
     ctx.restore();
   }
 
+  function rageAura(ctx,p,time) {
+    if (clip(ctx,"berserkerActive","aura_loop",time,p.x,p.y-6,.60)) return;
+    ctx.save();
+    ctx.translate(p.x,p.y-2);
+    ctx.strokeStyle="#ff873b";
+    ctx.lineWidth=2;
+    ellipse(ctx,0,0,22,8);
+    ctx.stroke();
+    if(!options.reduced) {
+      forestLight(ctx,0,-12,39,"#ff633d85");
+      ctx.fillStyle="#ffcb64";
+      for(let i=0;i<3;i++) embers(ctx,4,22,32,(time*1.6+i/3)%1,i*2);
+    }
+    ctx.restore();
+  }
+
+  function pairedSlash(ctx,e,progress) {
+    const axes=e.weaponHero==="berserker";
+    const time=e.max-e.ttl;
+    const scale=(e.radius/82)*(axes?(e.rage?1.14:1.05):1.02);
+    ctx.save();
+    ctx.translate(e.x,e.y-6);
+    ctx.rotate(e.arc);
+    if(axes && e.hand==="right") ctx.scale(1,-1);
+    const drawn=axes
+      ? clip(ctx,"berserkerWeapon","swing_e",time*1.35+.05,0,0,scale,0)
+      : clip(ctx,"assassinWeapon","slash_e",time*1.35+.04,0,0,scale,0);
+    if(!options.reduced) {
+      const fade=Math.max(0,1-progress);
+      ctx.globalAlpha=fade*(axes?(e.rage?.85:.62):.70);
+      ctx.lineCap="round";
+      if(axes) {
+        ctx.strokeStyle=e.rage?"#fff6cc":"#ffdf96";
+        ctx.lineWidth=(e.rage?3.8:2.4)*fade+.8;
+        ctx.beginPath();
+        ctx.arc(0,0,e.radius*.78,-.86,.86);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle="#e8fff9";
+        ctx.beginPath();
+        spark(ctx,e.radius*.62,0,8*fade+2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    return drawn;
+  }
+
+  function dashTrail(ctx,e,progress) {
+    const {x,y,startX,startY,angle}=e.dash;
+    const time=e.max-e.ttl;
+    clip(ctx,"assassinActive","vanish_burst",time,startX,startY-10,.55);
+    ctx.save();
+    ctx.globalAlpha*=1-progress;
+    if(!options.reduced) {
+      for(let i=1;i<=3;i++) {
+        const t=i*.22+progress*.27;
+        ctx.save();
+        ctx.globalAlpha*=.18*i;
+        frame(ctx,"assassin",library.assassin.clips["active_"+facing(angle)].frames[3],
+          startX+(x-startX)*t,startY+(y-startY)*t,sizes.assassin);
+        ctx.restore();
+      }
+    }
+    const streak=ctx.createLinearGradient(startX,startY-14,x,y-14);
+    streak.addColorStop(0,"#14e8b400");
+    streak.addColorStop(.55,"#14e8b499");
+    streak.addColorStop(1,"#e6fff8ee");
+    ctx.strokeStyle=streak;
+    ctx.lineWidth=4.5*(1-progress)+1;
+    ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.moveTo(startX,startY-14);
+    ctx.lineTo(x,y-14);
+    ctx.stroke();
+    ctx.restore();
+    clip(ctx,"assassinActive","arrival_slash",time,x,y-10,.62);
+    return true;
+  }
+
+  function summonSeal(ctx,e,t) {
+    const time=e.max-e.ttl;
+    const drawn=clip(ctx,"necromancerActive","summon_circle",time,e.x,e.y,e.radius/92);
+    clip(ctx,"necromancerActive","soul_pillar",time,e.x,e.y-8,e.radius/105);
+    if (drawn) return true;
+    ctx.save();
+    ctx.translate(e.x,e.y);
+    ctx.scale(1,.68);
+    ctx.rotate(t*.7);
+    ctx.lineWidth=2;
+    ctx.strokeStyle="#86ffce";
+    const radius=40+48*Math.sin(t*Math.PI/2);
+    for(const r of [radius,radius-7]) {
+      ctx.beginPath();
+      ctx.arc(0,0,r,0,2*Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return true;
+  }
+
   function effect(ctx,e,anchor) {
     const time=e.max-e.ttl;
+    if(e.rageBurst) return clip(ctx,"berserkerActive","roar_burst",time,e.x,e.y,e.radius/88);
+    if(e.dash) return dashTrail(ctx,e,time/e.max);
+    if(e.summonSeal) return summonSeal(ctx,e,time/e.max);
+    if(e.weaponHero==="assassin" || e.weaponHero==="berserker") return pairedSlash(ctx,e,time/e.max);
     if (e.impactFx) return impactEffect(ctx, e, time);
     if (e.pickupFx) return pickupEffect(ctx, e, time, anchor);
     if (e.pantheon) return pantheonEffect(ctx, e, time);
@@ -1753,6 +2236,39 @@
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
+    if(projectile.type==="necromancer") {
+      const wave=Math.sin(time*22)*4.2;
+      const outerTrail=ctx.createLinearGradient(-34,0,2,0);
+      outerTrail.addColorStop(0,"#0f6b6400");
+      outerTrail.addColorStop(.55,"#25d99d88");
+      outerTrail.addColorStop(1,"#a8ffe0cc");
+      ctx.strokeStyle=outerTrail;
+      ctx.lineWidth=7.5;
+      ctx.lineCap="round";
+      ctx.beginPath();
+      ctx.moveTo(-34,-wave);
+      ctx.quadraticCurveTo(-16,wave,0,0);
+      ctx.stroke();
+      const coreTrail=ctx.createLinearGradient(-22,0,2,0);
+      coreTrail.addColorStop(0,"#52ffbe00");
+      coreTrail.addColorStop(1,"#e8fff6ee");
+      ctx.strokeStyle=coreTrail;
+      ctx.lineWidth=2.8;
+      ctx.beginPath();
+      ctx.moveTo(-22,-wave*.55);
+      ctx.quadraticCurveTo(-10,wave*.55,2,0);
+      ctx.stroke();
+      ctx.restore();
+      if (clip(ctx, "necromancerWeapon", "projectile", time, x, y, .26)) return true;
+      ctx.save();
+      forestLight(ctx,x,y,16,"#48ffbaaa");
+      ctx.fillStyle="#c8ffeb";
+      ctx.beginPath();
+      ctx.arc(x,y,6,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+      return true;
+    }
     if (projectile.type === "archer") {
       // Luminous emerald-gold fading wind trail + feathered arrow
       const trail = ctx.createLinearGradient(-34, 0, 4, 0);
@@ -1857,8 +2373,9 @@
     clip(c,end?"pickup_chest_final":"pickup_chest_mini",time<.5?"opening":"open",time,canvas.width/2,canvas.height-10,1.05);
   }
   for(const id of ["terrain","pilot","canopy","rock","runeTree","forestDetails","worldPickups","knight","slime","sword","bastion",
+    "berserkerWeapon","assassinWeapon","necromancerWeapon","berserkerActive","assassinActive","necromancerActive","natureShot",
     "pickup_xp_green","pickup_xp_blue","pickup_coin","pickup_chest_mini","pickup_chest_final"]) load(id);
   const godPhantoms = (ctx, run, anchor, time) => otherPantheon?.drawHeroPhantoms?.(ctx, run, anchor, time);
-  globalThis.MythfallVisuals={options,arena,shadow,visibleProps,drawProp,fadeProp,unit,object,effect,bastion,shot,chestPanel,renderPosition,friendlyShot,heroEffect,pantheonPresence,
+  globalThis.MythfallVisuals={options,arena,shadow,rageAura,visibleProps,drawProp,fadeProp,unit,skeleton,object,effect,bastion,shot,chestPanel,renderPosition,friendlyShot,heroEffect,pantheonPresence,
     godPhantoms,pickupGlow,pickupAuras,statusOverlay,shieldDome,chestBeacon,preload:load};
 })();

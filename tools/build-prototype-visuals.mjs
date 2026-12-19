@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const actors = {
   knight: "hero_knight_v01", archer: "hero_archer_v02", mage: "hero_mage_v02", druid: "hero_druid_v02",
+  berserker: "hero_berserker_v06", assassin: "hero_assassin_v06", necromancer: "hero_necromancer_v06",
   summon: "summon_druid_ent_v01", slime: "forest_enemy_slime_v01", wolf: "forest_enemy_wolf_v02",
   golem: "forest_enemy_golem_v02", shooter: "forest_enemy_mushroom_v02", bomb: "forest_enemy_blast_mushroom_v02",
   witch: "forest_enemy_witch_v02", spirit: "forest_enemy_spirit_v02", fairy: "forest_enemy_fairy_v02",
@@ -16,6 +17,10 @@ const effects = {
   sword: "hero_knight_weapon_vfx_v01", bastion: "hero_knight_active_vfx_v01",
   archerActive: "hero_archer_active_vfx_v01", mageActive: "hero_mage_active_vfx_v01",
   druidActive: "hero_druid_active_vfx_v01", natureShot: "hero_druid_weapon_vfx_v01",
+  berserkerWeapon: "hero_berserker_weapon_vfx_v01", assassinWeapon: "hero_assassin_weapon_vfx_v01",
+  necromancerWeapon: "hero_necromancer_weapon_vfx_v01",
+  berserkerActive: "hero_berserker_active_vfx_v01", assassinActive: "hero_assassin_active_vfx_v01",
+  necromancerActive: "hero_necromancer_active_vfx_v01",
   shot: "forest_mushroom_shot_kenney_v02", explosion: "forest_mushroom_burst_kenney_v02",
   roots: "forest_boss_ancient_ent_attack_1_v01", slam: "forest_boss_ancient_ent_attack_2_v01",
   spikes: "forest_boss_ancient_ent_attack_3_v01", branches: "forest_boss_ancient_ent_attack_4_v01",

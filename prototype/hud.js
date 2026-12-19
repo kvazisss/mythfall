@@ -10,10 +10,31 @@
   };
 
   const TUTORIAL_STEPS = [
-    ["ОБУЧЕНИЕ 1/4 · Движение и автобой", "Двигайся [WASD / стрелки] — герой сам бьёт ближайших врагов", "#ffe28a"],
-    ["ОБУЧЕНИЕ 2/4 · Благословения Пантеона", "Собери кристаллы XP и прими первую силу богов Пантеона", "#76f0ff"],
-    ["ОБУЧЕНИЕ 3/4 · Сила богов в бою", "Пантеон бьёт сам, а фантом бога появляется над героем (до 6 слотов)", "#c8ff9e"],
-    ["ОБУЧЕНИЕ 4/4 · Активная способность", "Нажми [Пробел] — Бастион даст 3 с неуязвимости · [Tab] пропустить", "#ffba66"],
+    [
+      "ШАГ 1/5 · УПРАВЛЕНИЕ",
+      "Двигайся клавишами [WASD] или стрелками — осмотрись на поляне.",
+      "#ffe28a",
+    ],
+    [
+      "ШАГ 2/5 · АВТОАТАКА ОРУЖИЕМ",
+      "Прицеливаться не нужно — герой сам бьёт ближайших врагов. Разберись со слизнями!",
+      "#ffe28a",
+    ],
+    [
+      "ШАГ 3/5 · ОПЫТ И БЛАГОСЛОВЕНИЕ",
+      "Собери зелёные кристаллы вокруг поляны — откроется выбор силы Пантеона.",
+      "#76f0ff",
+    ],
+    [
+      "ШАГ 4/5 · СИЛЫ ПАНТЕОНА В БОЮ",
+      "Над героем появляется фантом бога, а его сила бьёт сама. Одолей две группы врагов!",
+      "#c8ff9e",
+    ],
+    [
+      "ШАГ 5/5 · АКТИВНАЯ СПОСОБНОСТЬ",
+      "Нажми [Пробел] — «Бастион» даёт 3 сек. неуязвимости. После этого откроется полная арена!",
+      "#ffba66",
+    ],
   ];
 
   function plaque(ctx, x, y, w, h, r = h / 2) {
@@ -80,17 +101,37 @@
       ctx.fillStyle = "#87f2ff";
       ctx.fillRect(hpX, hpY, hpW * Math.min(1, p.guard / Math.max(1, p.maxHp * 0.3)), 2);
     }
-    ctx.font = "700 11px 'Trebuchet MS', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 3;
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#140d09";
-    const dmgPart = p.lastDamage ? "-" + p.lastDamage + " · " : "";
-    const label = dmgPart + Math.ceil(p.hp) + "/" + Math.ceil(p.maxHp);
-    ctx.strokeText(label, anchor.x, hpY - 5);
-    ctx.fillStyle = "#ffd6d2";
-    ctx.fillText(label, anchor.x, hpY - 5);
     ctx.restore();
+  }
+
+  function measure(ctx, value, size) {
+    ctx.font = "600 " + size + "px system-ui, sans-serif";
+    return ctx.measureText(String(value)).width;
+  }
+
+  function fitText(ctx, value, x, y, maxW, color = "#f0f3ea", size = 14, align = "left") {
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.font = "600 " + size + "px system-ui, sans-serif";
+    ctx.fillText(String(value), x, y, Math.max(20, maxW));
+  }
+
+  function wrapLines(ctx, value, maxW, size) {
+    ctx.font = "600 " + size + "px system-ui, sans-serif";
+    const words = String(value).split(/\s+/);
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const test = current ? current + " " + word : word;
+      if (ctx.measureText(test).width <= maxW || !current) {
+        current = test;
+      } else {
+        lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.length ? lines : [""];
   }
 
   function render({ ctx, display, run, game, tutorial, heroes, uiAtlases, circle, text, clock, hudIcon }) {
@@ -101,13 +142,15 @@
     const top = small ? 9 : 17;
 
     // 1. Top-center Wave, Timer, Weather & Run Progress Bar
-    const progW = small ? Math.min(248, width * 0.56) : Math.min(410, width * 0.46);
+    const progW = small ? Math.min(260, width * 0.58) : Math.min(420, width * 0.48);
     const progX = (width - progW) / 2;
     const progH = small ? 52 : 64;
     plaque(ctx, progX, top, progW, progH, 18);
     const wTag = run.weather && run.weather.id !== "clear" ? " · " + run.weather.icon : "";
-    text("Волна " + run.wave + "/5 · " + run.waveName + wTag, progX + 16, top + (small ? 21 : 27), "#f6d892", small ? 12 : 15);
-    text(clock(run.elapsed), progX + progW - 16, top + (small ? 21 : 27), "#fff6e0", small ? 14 : 18, "right");
+    const clockStr = clock(run.elapsed);
+    const clockW = measure(ctx, clockStr, small ? 14 : 18);
+    fitText(ctx, "Волна " + run.wave + "/5 · " + run.waveName + wTag, progX + 16, top + (small ? 21 : 27), progW - 42 - clockW, "#f6d892", small ? 12 : 15, "left");
+    fitText(ctx, clockStr, progX + progW - 16, top + (small ? 21 : 27), clockW + 6, "#fff6e0", small ? 14 : 18, "right");
     const barX = progX + 16, barY = top + (small ? 32 : 39), barW = progW - 32, barH = small ? 10 : 12;
     const progVal = game.runProgress ? game.runProgress(run) : Math.min(1, run.elapsed / run.stage.time);
     gauge(ctx, barX, barY, barW, barH, progVal, run.finalSpawned ? "#ff6854" : "#ffd666", run.finalSpawned ? "#b02028" : "#d98224");
@@ -118,24 +161,57 @@
     }
     circle(barX + barW - 2, barY + barH / 2, small ? 4.8 : 5.5, "#ff4d4d", "#140d09", 1.6);
 
-    // 2. Final Boss HP Bar
-    const final = run.foes.find(enemy => enemy.kind === "final");
-    if (final) {
-      const length = Math.min(340, width * 0.52);
+    // 2. Boss & Mini-Boss HP Bar
+    const boss = run.foes.find(enemy => enemy.kind === "final") || run.foes.find(enemy => enemy.kind === "mini");
+    if (boss) {
+      const isFinal = boss.kind === "final";
+      const length = Math.min(isFinal ? 360 : 300, width * 0.54);
       const y = top + progH + 10;
-      plaque(ctx, (width - length) / 2, y, length, 40, 14);
-      text(final.name, width / 2, y + 17, "#ffe5cf", 13, "center");
-      gauge(ctx, (width - length) / 2 + 12, y + 24, length - 24, 8, final.hp / final.maxHp, "#f96669", "#b02349");
+      plaque(ctx, (width - length) / 2, y, length, 42, 14);
+      const tag = isFinal ? "★ БОСС · " : "МИНИ-БОСС · ";
+      const hpStr = Math.ceil(boss.hp) + " / " + Math.ceil(boss.maxHp);
+      const hpW = measure(ctx, hpStr, 11);
+      fitText(ctx, tag + boss.name, (width - length) / 2 + 14, y + 17, length - 38 - hpW, isFinal ? "#ffd6cf" : "#ffe4ad", 12, "left");
+      fitText(ctx, hpStr, (width + length) / 2 - 14, y + 17, hpW + 6, "#fff3de", 11, "right");
+      gauge(ctx, (width - length) / 2 + 12, y + 25, length - 24, 9, boss.hp / boss.maxHp,
+        isFinal ? "#ff5c66" : "#ffae42", isFinal ? "#9c1934" : "#b85a14");
     }
 
-    // 3. Interactive Tutorial Guide or Mid-Run Event Banner
+    // 3. Interactive Tutorial Guide or Mid-Run Event Banner (auto-fitted & wrapped, never overflows)
     if (tutorial) {
-      const [titleTxt, subTxt, accent] = TUTORIAL_STEPS[tutorial.step] ?? TUTORIAL_STEPS[0];
-      const tw = Math.min(470, width - 36), th = 54;
-      const tx = (width - tw) / 2, ty = top + progH + 12;
-      plaque(ctx, tx, ty, tw, th, 14);
-      text(titleTxt, width / 2, ty + 21, accent, small ? 11 : 13, "center");
-      text(subTxt, width / 2, ty + 40, "#efe0c6", small ? 10 : 12, "center");
+      const [titleTxt, line1, accent] = TUTORIAL_STEPS[tutorial.step] ?? TUTORIAL_STEPS[0];
+      const line2 = tutorial.goalLabel || "[Tab] пропустить обучение";
+      const titleSize = small ? 12 : 14;
+      const bodySize = small ? 11 : 13.5;
+      const goalSize = small ? 10 : 12;
+      const padX = small ? 18 : 28;
+      const maxBoxW = Math.min(660, width - 32);
+      const innerMaxW = maxBoxW - padX * 2;
+      const bodyLines = wrapLines(ctx, line1, innerMaxW, bodySize);
+      const goalLines = wrapLines(ctx, line2, innerMaxW, goalSize);
+      const widest = Math.max(
+        measure(ctx, titleTxt, titleSize),
+        ...bodyLines.map(l => measure(ctx, l, bodySize)),
+        ...goalLines.map(l => measure(ctx, l, goalSize)),
+      );
+      const tw = Math.min(maxBoxW, Math.max(small ? 260 : 380, Math.ceil(widest + padX * 2)));
+      const lineH1 = small ? 16 : 19;
+      const lineH2 = small ? 14 : 17;
+      const th = (small ? 30 : 36) + bodyLines.length * lineH1 + goalLines.length * lineH2 + (small ? 12 : 16);
+      const tx = (width - tw) / 2, ty = top + progH + 14;
+      plaque(ctx, tx, ty, tw, th, 16);
+      let cy = ty + (small ? 20 : 24);
+      fitText(ctx, titleTxt, width / 2, cy, tw - padX * 2, accent, titleSize, "center");
+      cy += small ? 19 : 23;
+      for (const l of bodyLines) {
+        fitText(ctx, l, width / 2, cy, tw - padX * 2, "#fff4de", bodySize, "center");
+        cy += lineH1;
+      }
+      cy += 3;
+      for (const l of goalLines) {
+        fitText(ctx, l, width / 2, cy, tw - padX * 2, "#d9c4a3", goalSize, "center");
+        cy += lineH2;
+      }
     } else if (run.banner && run.elapsed < run.banner.until) {
       const age = run.elapsed - run.banner.started;
       const rem = run.banner.until - run.elapsed;
@@ -143,11 +219,21 @@
       if (bAlpha > 0.02) {
         ctx.save();
         ctx.globalAlpha = bAlpha;
-        const bw = Math.min(340, width * 0.64), bh = run.banner.sub ? 44 : 30;
-        const bx = (width - bw) / 2, by = top + progH + (final ? 58 : 14);
+        const padX = 24;
+        const maxBW = Math.min(560, width - 32);
+        const subLines = run.banner.sub ? wrapLines(ctx, run.banner.sub, maxBW - padX * 2, 11.5) : [];
+        const widest = Math.max(
+          measure(ctx, run.banner.text, 14),
+          ...subLines.map(l => measure(ctx, l, 11.5)),
+        );
+        const bw = Math.min(maxBW, Math.max(240, Math.ceil(widest + padX * 2)));
+        const bh = 28 + (subLines.length ? subLines.length * 15 + 8 : 4);
+        const bx = (width - bw) / 2, by = top + progH + (boss ? 60 : 14);
         plaque(ctx, bx, by, bw, bh, 12);
-        text(run.banner.text, width / 2, by + 19, run.banner.color || "#ffe28a", 14, "center");
-        if (run.banner.sub) text(run.banner.sub, width / 2, by + 35, "#e6d2b8", 11, "center");
+        fitText(ctx, run.banner.text, width / 2, by + 20, bw - padX * 2, run.banner.color || "#ffe28a", 14, "center");
+        subLines.forEach((l, i) => {
+          fitText(ctx, l, width / 2, by + 36 + i * 15, bw - padX * 2, "#e6d2b8", 11.5, "center");
+        });
         ctx.restore();
       }
     }
@@ -198,18 +284,24 @@
       gauge(ctx, xpX + 2, hpBarY + 2, (xpW - 4) * Math.min(1, p.guard / Math.max(1, p.maxHp * 0.3)), 3, 1, "#9ef6ff", "#49c8e8");
     }
     plaque(ctx, xpX, xpY, xpW, xpH, xpH / 2);
-    const lvW = small ? 46 : 58;
-    text("Ур. " + run.level, xpX + 14, xpY + (small ? 16 : 19), "#fce2aa", small ? 11 : 13);
-    gauge(ctx, xpX + lvW, xpY + (small ? 8 : 9), xpW - lvW - 14, small ? 8 : 10, run.xp / run.goal, "#87edff", "#5c78eb");
+    const lvLabel = "Ур. " + run.level;
+    const lvFont = small ? 11 : 13;
+    const lvW = Math.max(small ? 46 : 58, Math.ceil(measure(ctx, lvLabel, lvFont)) + 22);
+    fitText(ctx, lvLabel, xpX + 14, xpY + (small ? 16 : 19), lvW - 14, "#fce2aa", lvFont, "left");
+    gauge(ctx, xpX + lvW, xpY + (small ? 8 : 9), Math.max(24, xpW - lvW - 14), small ? 8 : 10, run.xp / run.goal, "#87edff", "#5c78eb");
 
     // 6. Bottom-left Kills & Gold Counter
+    const killsStr = String(run.kills);
     const coins = String(Math.floor(run.gold));
-    const goldX = left + 56 + 9 * String(run.kills).length;
-    plaque(ctx, left, height - 52, goldX - left + 46 + 9 * coins.length, 38);
-    hudIcon("kills", left + 7, height - 47, 28);
-    text(String(run.kills), left + 39, height - 28, "#fff4df", 15);
-    hudIcon("gold", goldX, height - 47, 28);
-    text(coins, goldX + 31, height - 28, "#ffdc81", 15);
+    const killsW = Math.ceil(measure(ctx, killsStr, 15));
+    const coinsW = Math.ceil(measure(ctx, coins, 15));
+    const goldX = left + 46 + killsW + 12;
+    const counterW = (goldX - left) + 38 + coinsW + 14;
+    plaque(ctx, left, height - 54, counterW, 40);
+    hudIcon("kills", left + 6, height - 50, 32);
+    fitText(ctx, killsStr, left + 41, height - 29, killsW + 6, "#fff4df", 15, "left");
+    hudIcon("gold", goldX, height - 50, 32);
+    fitText(ctx, coins, goldX + 35, height - 29, coinsW + 6, "#ffdc81", 15, "left");
 
     // 7. Bottom-right Active Ability Button
     const hero = heroes[run.hero];
@@ -233,9 +325,10 @@
     circle(ax, ay, 29, seconds > 0 ? "#151528b3" : null, active ? "#82ffdf" : seconds > 0 ? "#756885" : "#ffe195", 2.5);
     if (seconds > 0) text(active ? seconds.toFixed(1) : Math.ceil(seconds), ax, ay + 7, "#fff4db", 20, "center");
     if (!small) {
-      const length = hero.active.length * 8 + 23;
+      const actW = Math.ceil(measure(ctx, hero.active, 13));
+      const length = Math.max(76, actW + 30);
       plaque(ctx, ax - 27 - length, ay - 13, length, 26, 10);
-      text(hero.active, ax - 37, ay + 5, "#f8e6bf", 13, "right");
+      fitText(ctx, hero.active, ax - 37, ay + 5, length - 20, "#f8e6bf", 13, "right");
     }
   }
 

@@ -1,7 +1,7 @@
 {
   "name": "mythfall",
-  "version": "0.0.3",
-  "displayVersion": "0.03",
+  "version": "0.0.4",
+  "displayVersion": "0.0.4",
   "description": "MYTHFALL — 2D top-down fantasy action roguelite / survivor-like",
   "private": true,
   "scripts": {
