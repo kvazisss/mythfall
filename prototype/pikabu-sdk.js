@@ -8,7 +8,7 @@
     hero_necromancer: { id: "hero_necromancer", kind: "hero", target: "necromancer", price: 99, title: "Герой Некромант" },
     god_frost: { id: "god_frost", kind: "god", target: "frost", price: 69, title: "Пантеон Фрост" },
     god_volt: { id: "god_volt", kind: "god", target: "volt", price: 69, title: "Пантеон Вольт" },
-    vip_noads: { id: "vip_noads", kind: "noads", target: "noAds", price: 89, title: "Отключение рекламы (VIP)" },
+    vip_noads: { id: "vip_noads", kind: "noads", target: "noAds", price: 89, title: "Отключение рекламы" },
   };
 
   let sdk = null;

@@ -519,7 +519,7 @@
     const noAdsOwned = unlockAll || !!meta.noAds;
     const noAdsCard = '<div class="shop-card vip' + (noAdsOwned ? " owned" : "") + '">' +
       '<div class="shop-noads-icon">' + icon("menu_noads") + '</div>' +
-      '<div class="shop-card-info"><div class="shop-card-title"><b>Отключить рекламу</b><span class="shop-tag vip">VIP</span></div>' +
+      '<div class="shop-card-info"><div class="shop-card-title"><b>Отключить рекламу</b><span class="shop-tag vip">Бонус</span></div>' +
       '<div class="shop-card-desc">Мгновенные бонусы без просмотра рекламы: удвоение золота, дополнительные рероллы и воскрешение</div></div>' +
       (noAdsOwned
         ? '<span class="shop-owned">Активно</span>'
@@ -532,7 +532,7 @@
       '<div class="shop-grid">' + heroCards + '</div>' +
       '<div class="ach-section-head"><span>Божества Пантеона</span><b>' + premGods.filter(x => unlockAll || meta.premiumGods?.[x.id]).length + ' / 2</b></div>' +
       '<div class="shop-grid two">' + godCards + '</div>' +
-      '<div class="ach-section-head"><span>Комфорт и VIP</span><b>' + (noAdsOwned ? "1 / 1" : "0 / 1") + '</b></div>' +
+      '<div class="ach-section-head"><span>Комфорт</span><b>' + (noAdsOwned ? "1 / 1" : "0 / 1") + '</b></div>' +
       noAdsCard +
       '</div>' +
       actions(inRun ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← Назад", { ghost: true, noIcon: true }));
@@ -833,7 +833,7 @@
             '<span class="reward-detail">' + rewardDetail(item) + "</span></span></button>";
         }).join("") + "</div>" +
         actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }),
-          button("ad-reroll", (meta.noAds ? "Бонус VIP · " : "За рекламу · ") + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" }));
+          button("ad-reroll", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" }));
     } else if (current === "pause") {
       const autoEntries = Object.entries(run.auto);
       let tabHtml = "";
@@ -907,7 +907,7 @@
         '<div class="res-tile">' + icon("menu_kills") + '<b>' + run.kills + '</b><span>Убийства</span></div>' +
         '</div>' +
         actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
-          button("ad-revive", (meta.noAds ? "VIP-возрождение · " : "За рекламу · ") + run.adRevives, { ghost: true, disabled: !run.adRevives }),
+          button("ad-revive", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRevives, { ghost: true, disabled: !run.adRevives }),
           button("quit", "Завершить", { danger: true, noIcon: true }));
     } else if (current === "chest") {
       const reward = run.reward;
@@ -933,7 +933,7 @@
         '</div>' +
         runReport() +
         (run.claimed ? actions(button("menu", "Главное меню", { primary: true })) :
-          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить (VIP)" : "Удвоить золото")));
+          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить золото" : "Удвоить золото")));
     } else if (current === "ad") {
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОБРОВОЛЬНАЯ РЕКЛАМА</div></div>' +
         '<p class="modal-sub">Выберите тестовый исход просмотра. Награду выдаёт подтверждённый успех.</p>' +
@@ -2217,6 +2217,7 @@
       "../public/assets/icons/ui_icons_prototype_v01.webp",
       "../public/assets/portraits/ui_hero_portraits_v01.webp",
       "../public/assets/portraits/ui_god_portraits_v01.webp",
+      "../public/assets/portraits/ui_premium_portraits_v01.webp",
       "../public/assets/tiles/forest_terrain_tiles_v01.webp",
       "../public/assets/atlases/hero_knight_v01.webp",
     ];

@@ -153,7 +153,7 @@ def build_csv():
         "hero_necromancer;Некромант;non_consumable;Премиум-герой: гримуар и призыв 15 скелетов в бою;99.00",
         "god_frost;Пантеон Фрост;non_consumable;Божество льда: 8 автоатак с замедлением и заморозкой;69.00",
         "god_volt;Пантеон Вольт;non_consumable;Божество молнии: 8 автоатак с цепными разрядами и критами;69.00",
-        "vip_noads;Отключить рекламу (VIP);non_consumable;Мгновенные бонусы без просмотра рекламы: удвоение золота, доп. рероллы и воскрешение;89.00",
+        "vip_noads;Отключить рекламу;non_consumable;Мгновенные бонусы без просмотра рекламы: удвоение золота, доп. рероллы и воскрешение;89.00",
     ]
     content = "\ufeff" + "\r\n".join(rows) + "\r\n"
     for path in ("docs/pikabu_products.csv", os.path.join(UPLOADS, "pikabu_products.csv")):
