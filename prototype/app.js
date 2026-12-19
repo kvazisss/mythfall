@@ -575,7 +575,7 @@
     overlay.classList.toggle("menu-backdrop", isMenuStage);
     if (globalThis.MythfallAudio) {
       if (!run) globalThis.MythfallAudio.setMode("menu");
-      else if (current !== "playing") globalThis.MythfallAudio.setMode("silent");
+      else if (!["playing", "level", "chest"].includes(current)) globalThis.MythfallAudio.setMode("silent");
       else if (run.foes?.some(f => f.kind === "final")) globalThis.MythfallAudio.setMode("boss");
       else globalThis.MythfallAudio.setMode("battle");
     }
