@@ -648,20 +648,29 @@
   }
 
   function flowFrom(start, radius, grid = tiles) {
-    const field = new Int16Array(grid.length).fill(-1);
-    const queue = [start];
+    const len = grid.length;
+    const field = new Int16Array(len).fill(-1);
+    const queue = new Int16Array(len);
+    let head = 0, tail = 0;
+    queue[tail++] = start;
     field[start] = 0;
-    for (let i = 0; i < queue.length; i++) {
-      const index = queue[i];
-      for (const [dx, dy] of NEIGHBORS) {
-        const col = index % COLS + dx;
-        const row = Math.floor(index / COLS) + dy;
+    while (head < tail) {
+      const index = queue[head++];
+      const baseCol = index % COLS;
+      const baseRow = (index - baseCol) / COLS;
+      const distNext = field[index] + 1;
+      for (let n = 0; n < 4; n++) {
+        const col = baseCol + NEIGHBORS[n][0];
+        const row = baseRow + NEIGHBORS[n][1];
+        if (col < 0 || col >= COLS || row < 0 || row >= ROWS) continue;
         const next = row * COLS + col;
-        if (col < 0 || col >= COLS || !grid[next] || field[next] >= 0) continue;
-        const center = tileCenter(next);
-        if (radius && !canStand(center.x, center.y, radius, grid)) continue;
-        field[next] = field[index] + 1;
-        queue.push(next);
+        if (!grid[next] || field[next] >= 0) continue;
+        if (radius) {
+          const cx = (col + .5) * TILE, cy = (row + .5) * TILE;
+          if (!canStand(cx, cy, radius, grid)) continue;
+        }
+        field[next] = distNext;
+        queue[tail++] = next;
       }
     }
     return field;
@@ -995,18 +1004,28 @@
     const { tiles: grid, bossFloor } = run.location;
     const cell = cellOf(run.player.x, run.player.y);
     if (run.elapsed < run.nextFlow && run.flow) return;
-    if (run.flow?.cell !== cell) {
-      const nearestWaypoint=list=>list.reduce((best,index)=>
-        distance(tileCenter(index),run.player)<distance(tileCenter(best),run.player)?index:best,list[0]);
-      const start=grid[cell]?cell:nearestWaypoint(run.location.openTiles);
-      let bigCell = cell;
-      const center = tileCenter(cell);
-      if (!canStand(center.x,center.y,46,grid) || (grid===skyTiles && bossRoutes[cell]<0)) {
-        bigCell=nearestWaypoint(bossFloor);
-      }
-      run.flow = {cell,normal:flowFrom(start,0,grid),big:flowFrom(bigCell,46,grid)};
+    let hasBig = false;
+    for (let i = 0; i < run.foes.length; i++) {
+      const k = run.foes[i].kind;
+      if (k === "final" || k === "mini") { hasBig = true; break; }
     }
-    run.nextFlow = run.elapsed + .23;
+    if (run.flow?.cell !== cell || (hasBig && !run.flow?.hasBig)) {
+      const nearestWaypoint = list => list.reduce((best, index) =>
+        distance(tileCenter(index), run.player) < distance(tileCenter(best), run.player) ? index : best, list[0]);
+      const start = grid[cell] ? cell : nearestWaypoint(run.location.openTiles);
+      const normal = run.flow?.cell === cell ? run.flow.normal : flowFrom(start, 0, grid);
+      let big = normal;
+      if (hasBig) {
+        let bigCell = cell;
+        const center = tileCenter(cell);
+        if (!canStand(center.x, center.y, 46, grid) || (grid === skyTiles && bossRoutes[cell] < 0)) {
+          bigCell = nearestWaypoint(bossFloor);
+        }
+        big = flowFrom(bigCell, 46, grid);
+      }
+      run.flow = { cell, normal, big, hasBig };
+    }
+    run.nextFlow = run.elapsed + .28;
   }
 
   function shortPath(run, enemy, player) {
@@ -1522,8 +1541,22 @@
       }
       if (attack.target === "group") {
         let best = 0;
-        for (const enemy of run.foes.filter(e => e.hp > 0 && distance(e, p) < attack.reach).slice(0, 35)) {
-          const count = run.foes.filter(e => e.hp > 0 && distance(e, enemy) < attack.area).length;
+        const reach2 = attack.reach * attack.reach;
+        const area2 = attack.area * attack.area;
+        let checked = 0;
+        for (let i = 0; i < run.foes.length && checked < 35; i++) {
+          const enemy = run.foes[i];
+          if (enemy.hp <= 0) continue;
+          const dpx = enemy.x - p.x, dpy = enemy.y - p.y;
+          if (dpx * dpx + dpy * dpy >= reach2) continue;
+          checked++;
+          let count = 0;
+          for (let j = 0; j < run.foes.length; j++) {
+            const other = run.foes[j];
+            if (other.hp <= 0) continue;
+            const dx = other.x - enemy.x, dy = other.y - enemy.y;
+            if (dx * dx + dy * dy < area2) count++;
+          }
           if (count > best) { center = enemy; best = count; }
         }
       }

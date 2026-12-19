@@ -579,7 +579,11 @@
       else if (run.foes?.some(f => f.kind === "final")) globalThis.MythfallAudio.setMode("boss");
       else globalThis.MythfallAudio.setMode("battle");
     }
-    if (overlay.hidden) return;
+    if (overlay.hidden) {
+      shaders?.stopMenuShader?.();
+      return;
+    }
+    if (!isMenuStage) shaders?.stopMenuShader?.();
     panel.classList.toggle("full-screen", isMenuStage);
     panel.classList.toggle("wide", ["sandbox"].includes(current) || inRunSub);
     panel.classList.toggle("meta-panel", false);
@@ -1753,7 +1757,8 @@
   function resize() {
     display.width = canvas.clientWidth;
     display.height = canvas.clientHeight;
-    display.ratio = Math.min(window.devicePixelRatio || 1, graphics.quality==="low"?1:2);
+    const maxRatio = graphics.quality === "low" ? 1 : (isTouch || display.width < 680 ? 1.5 : 2);
+    display.ratio = Math.min(window.devicePixelRatio || 1, maxRatio);
     // Portrait phones get a wider horizontal framing so threats from left/right remain readable.
     if (display.width < display.height) {
       display.scale = Math.max(.68, Math.min(1.05, (Math.min(display.width * 1.35, display.height) / 685) * graphics.zoom));
@@ -2153,8 +2158,8 @@
     accumulator += frameDelta;
     previous = now;
     // Never spend a long frame replaying an unbounded backlog of simulation steps.
-    // The simulation remains deterministic while the presentation recovers smoothly.
-    accumulator = Math.min(accumulator, FIXED_STEP * 6);
+    // Cap catch-up to 3 steps to prevent lag death-spirals on slower mobile GPUs.
+    accumulator = Math.min(accumulator, FIXED_STEP * 3);
     const view = viewport();
     while (accumulator >= FIXED_STEP) {
       accumulator -= FIXED_STEP;

@@ -65,9 +65,55 @@
     lctx.drawImage(stamp, sx - radius, sy - radius, radius * 2, radius * 2);
   }
 
+  const rgbCache = new Map();
   function hexToRgb(hex) {
     if (!hex || hex[0] !== "#" || hex.length < 7) return [255, 220, 160];
-    return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    let hit = rgbCache.get(hex);
+    if (hit) return hit;
+    hit = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    if (rgbCache.size > 64) rgbCache.clear();
+    rgbCache.set(hex, hit);
+    return hit;
+  }
+
+  // Pre-rendered soft directional shadow stamps (0 CanvasGradient allocations per frame)
+  let shadowNormalStamp = null, shadowBossStamp = null;
+  function getShadowStamp(isBoss) {
+    if (isBoss ? shadowBossStamp : shadowNormalStamp) return isBoss ? shadowBossStamp : shadowNormalStamp;
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 64;
+    const sctx = c.getContext("2d");
+    sctx.save();
+    sctx.translate(64, 32);
+    sctx.scale(1, 0.5);
+    const grad = sctx.createRadialGradient(0, 0, 6, 0, 0, 60);
+    grad.addColorStop(0, isBoss ? "rgba(10, 6, 18, 0.54)" : "rgba(12, 10, 24, 0.42)");
+    grad.addColorStop(0.62, isBoss ? "rgba(14, 10, 26, 0.28)" : "rgba(14, 12, 28, 0.18)");
+    grad.addColorStop(1, "rgba(14, 12, 28, 0)");
+    sctx.fillStyle = grad;
+    sctx.beginPath();
+    sctx.arc(0, 0, 60, 0, TAU);
+    sctx.fill();
+    sctx.restore();
+    if (isBoss) shadowBossStamp = c; else shadowNormalStamp = c;
+    return c;
+  }
+
+  // Cached 256x256 biome vignette stamps (0 full-screen radial gradients per frame)
+  const vignetteCache = new Map();
+  function getVignetteStamp(color) {
+    let c = vignetteCache.get(color);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const vctx = c.getContext("2d");
+    const g = vctx.createRadialGradient(128, 128, 86, 128, 128, 178);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, color);
+    vctx.fillStyle = g;
+    vctx.fillRect(0, 0, 256, 256);
+    vignetteCache.set(color, c);
+    return c;
   }
 
   // Lightweight particle pool for footstep dust, enemy death bursts & level-up shockwaves
@@ -198,25 +244,15 @@
     ctx.restore();
   }
 
-  // Directional sun-angled soft ground cast shadow
+  // Directional sun-angled soft ground cast shadow (fast pre-rendered stamp)
   function castShadow(ctx, x, y, radius, role, biomeId = "forest") {
     const isBoss = role === "ent" || role === "king" || role === "alpha" || role === "colossus";
     const w = radius * (isBoss ? 1.75 : role === "wolf" ? 1.65 : 1.48);
     const h = radius * (isBoss ? .68 : .52);
     const sx = biomeId === "fire" ? w * .26 : w * .34;
     const sy = h * .28;
-    ctx.save();
-    ctx.translate(x + sx, y + sy);
-    ctx.rotate(biomeId === "fire" ? 0.14 : 0.22);
-    const grad = ctx.createRadialGradient(0, 0, w * .12, 0, 0, w);
-    grad.addColorStop(0, isBoss ? "rgba(10, 6, 18, 0.54)" : "rgba(12, 10, 24, 0.42)");
-    grad.addColorStop(0.62, isBoss ? "rgba(14, 10, 26, 0.28)" : "rgba(14, 12, 28, 0.18)");
-    grad.addColorStop(1, "rgba(14, 12, 28, 0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w, h, 0, 0, TAU);
-    ctx.fill();
-    ctx.restore();
+    const stamp = getShadowStamp(isBoss);
+    ctx.drawImage(stamp, x + sx - w, y + sy - h, w * 2, h * 2);
   }
 
   // AAA Boss & Mini-Boss Ground Rune Shader (drawn UNDER the boss sprite)
@@ -359,18 +395,19 @@
     const biomeId = run.location?.id ?? "forest";
     const profile = BIOME_LIGHT[biomeId] ?? BIOME_LIGHT.forest;
 
-    // 1. Prepare half-res offscreen lightmap
-    const lw = Math.max(64, Math.round(viewportW * 0.5));
-    const lh = Math.max(64, Math.round(viewportH * 0.5));
+    // 1. Prepare low-res offscreen lightmap (0.30x gives smooth soft light at ~3x lower GPU fillrate)
+    const lmScale = 0.30;
+    const lw = Math.max(64, Math.round(viewportW * lmScale));
+    const lh = Math.max(64, Math.round(viewportH * lmScale));
     if (!lightMap || lightMap.width !== lw || lightMap.height !== lh) {
       lightMap = document.createElement("canvas");
       lightMap.width = lw;
       lightMap.height = lh;
       lightCtx = lightMap.getContext("2d");
     }
-    const sx = (wx) => (wx - view.x) * zoom * 0.5;
-    const sy = (wy) => (wy - view.y) * zoom * 0.5;
-    const sr = (wr) => wr * zoom * 0.5;
+    const sx = (wx) => (wx - view.x) * zoom * lmScale;
+    const sy = (wy) => (wy - view.y) * zoom * lmScale;
+    const sr = (wr) => wr * zoom * lmScale;
 
     // Fill lightmap with biome ambient shade (darkened dynamically by Storm / Blizzard / Ash weather!)
     const weatherId = run.weather?.id ?? "clear";
@@ -644,16 +681,9 @@
       ctx.restore();
     }
 
-    // 4. Cinematic Biome Vignette + Low-HP Heartbeat Pulse + Level-Up Bloom!
+    // 4. Cinematic Biome Vignette (cached stamp) + Low-HP Heartbeat Pulse + Level-Up Bloom!
     ctx.save();
-    const vig = ctx.createRadialGradient(
-      viewportW * .5, viewportH * .5, Math.min(viewportW, viewportH) * .36,
-      viewportW * .5, viewportH * .5, Math.hypot(viewportW, viewportH) * .56
-    );
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, profile.vignette);
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, viewportW, viewportH);
+    ctx.drawImage(getVignetteStamp(profile.vignette), 0, 0, viewportW, viewportH);
 
     // Low HP crimson heartbeat vignette (<32% HP)
     const hpRatio = run.player.hp / Math.max(1, run.player.maxHp);
@@ -818,7 +848,7 @@
     window.addEventListener("pointermove", onMove, { passive: true });
 
     function draw(now) {
-      if (!canvas.isConnected) {
+      if (!canvas.isConnected || canvas.offsetParent === null || document.hidden) {
         state.raf = 0;
         return;
       }
@@ -856,6 +886,13 @@
   }
   bindUiSpecular();
 
+  function stopMenuShader() {
+    if (glState?.raf) {
+      cancelAnimationFrame(glState.raf);
+      glState.raf = 0;
+    }
+  }
+
   globalThis.MythfallShaders = {
     castShadow,
     bossUnder,
@@ -864,5 +901,6 @@
     updateMicroAnimations,
     drawMicroParticles,
     mountMenuShader,
+    stopMenuShader,
   };
 })();

@@ -261,7 +261,8 @@
       const a = i * Math.PI / 2;
       circle(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, small ? 2.2 : 2.8, "#ffe6a0", "#574154");
     }
-    for (const marker of [...run.foes, ...run.chests.map(chest => ({ ...chest, kind: "chest" }))]) {
+    for (let i = 0; i < run.foes.length; i++) {
+      const marker = run.foes[i];
       const dx = marker.x - p.x;
       const dy = marker.y - p.y;
       const dist = Math.hypot(dx, dy);
@@ -269,6 +270,14 @@
       if (dist > 520 && !tracked) continue;
       const scale = (radius - 6) / Math.max(dist, 520);
       circle(cx + dx * scale, cy + dy * scale, tracked ? 3.5 : 2.0, RADAR_COLORS[marker.kind]);
+    }
+    for (let i = 0; i < run.chests.length; i++) {
+      const chest = run.chests[i];
+      const dx = chest.x - p.x;
+      const dy = chest.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      const scale = (radius - 6) / Math.max(dist, 520);
+      circle(cx + dx * scale, cy + dy * scale, 3.5, RADAR_COLORS.chest);
     }
     circle(cx, cy, 3.6, "#fff");
 
