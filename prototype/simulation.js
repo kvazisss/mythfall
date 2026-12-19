@@ -60,17 +60,17 @@
       projectileSpeed: 370, summonDuration: 13, summonPower: 52, activeRadius: 106,
       megaGod: "Нерея", goodGod: "Терра", badGod: "Вольт", worstGod: "Игнис",
       release: 2 / 12, passive: "+25% урона призывов" },
-    berserker: { name: "Берсерк", premium: true, priceLabel: "299 ₽", weapon: "Два топора", icon: "hero_berserker_weapon_icon",
+    berserker: { name: "Берсерк", premium: true, priceLabel: "99 ₽", weapon: "Два топора", icon: "hero_berserker_weapon_icon",
       active: "Ярость", activeIcon: "hero_berserker_active_icon", hp: 125, armor: 5, speed: 1.05 / .95, haste: 1.18, damage: 1.12,
       cd: 35, reach: 106, power: 34, interval: .70, activeDuration: 6,
       megaGod: "Игнис", goodGod: "Терра", badGod: "Нерея", worstGod: "Фрост",
       passive: "+1% урона за каждые 2% потерянного здоровья" },
-    assassin: { name: "Ассасин", premium: true, priceLabel: "299 ₽", weapon: "Кинжалы", icon: "hero_assassin_weapon_icon",
+    assassin: { name: "Ассасин", premium: true, priceLabel: "99 ₽", weapon: "Кинжалы", icon: "hero_assassin_weapon_icon",
       active: "Теневой рывок", activeIcon: "hero_assassin_active_icon", hp: 78, armor: 0, speed: 1.25 / .95, haste: 1.26, damage: 1.08,
       cd: 15, reach: 112, power: 28, interval: .58, activeRadius: 145, activePower: 132,
       megaGod: "Вольт", goodGod: "Зефир", badGod: "Фрост", worstGod: "Терра",
       passive: "+15% к шансу критического удара" },
-    necromancer: { name: "Некромант", premium: true, priceLabel: "349 ₽", weapon: "Гримуар", icon: "hero_necromancer_weapon_icon",
+    necromancer: { name: "Некромант", premium: true, priceLabel: "99 ₽", weapon: "Гримуар", icon: "hero_necromancer_weapon_icon",
       active: "Армия скелетов", activeIcon: "hero_necromancer_active_icon", hp: 90, armor: 2, speed: 1.02, haste: 1, damage: 1,
       cd: 46, reach: 360, power: 44, interval: .76, projectileSpeed: 400, summonDuration: 11, summonPower: 28,
       megaGod: "Фрост", goodGod: "Нерея", badGod: "Вольт", worstGod: "Игнис",
@@ -676,7 +676,7 @@
       heroActive: { archer: 1, mage: 1, druid: 1, berserker: 1, assassin: 1, necromancer: 1 },
       heroUpgrades: emptyHeroUpgrades(),
       heroWins: {}, mapWins: {},
-      premiumHeroes: {}, premiumGods: {}, achievements: {}, records: {kills:0,level:0,damage:0,gold:0},
+      premiumHeroes: {}, premiumGods: {}, noAds: false, achievements: {}, records: {kills:0,level:0,damage:0,gold:0},
       upgrades: { maxHp: 0, damage: 0, haste: 0, speed: 0, xp: 0, armor: 0, magnet: 0, gold: 0, cooldown: 0, luck: 0, reroll: 0 } };
   }
 
@@ -699,6 +699,7 @@
     }
     for (const id of ["berserker", "assassin", "necromancer"]) if (raw.premiumHeroes?.[id]) fresh.premiumHeroes[id] = true;
     for (const id of ["frost", "volt"]) if (raw.premiumGods?.[id]) fresh.premiumGods[id] = true;
+    if (raw.noAds === true) fresh.noAds = true;
     for (const key of Object.keys(fresh.upgrades)) fresh.upgrades[key] = valid(raw.upgrades?.[key], 0, key === "reroll" ? 5 : 10);
     for (const key of Object.keys(records)) fresh.records[key] = valid(raw.records?.[key],0,Number.MAX_SAFE_INTEGER);
     for (const ach of achievementCatalog()) {

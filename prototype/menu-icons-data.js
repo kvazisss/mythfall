@@ -2,7 +2,7 @@ globalThis.MythfallMenuIcons = {
   image: "ui_menu_32bit_v01.webp",
   folder: "icons",
   width: 256,
-  height: 256,
+  height: 320,
   pixelated: true,
   frames: {
     menu_time:        { x:   0, y:   0, width: 64, height: 64 },
@@ -35,5 +35,11 @@ globalThis.MythfallMenuIcons = {
     success:          { x: 128, y: 192, width: 64, height: 64 },
     menu_cancel:      { x: 192, y: 192, width: 64, height: 64 },
     cancel:           { x: 192, y: 192, width: 64, height: 64 },
+    menu_achievements:{ x:   0, y: 256, width: 64, height: 64 },
+    achievements:     { x:   0, y: 256, width: 64, height: 64 },
+    menu_shop:        { x:  64, y: 256, width: 64, height: 64 },
+    shop:             { x:  64, y: 256, width: 64, height: 64 },
+    menu_noads:       { x: 128, y: 256, width: 64, height: 64 },
+    noads:            { x: 128, y: 256, width: 64, height: 64 },
   },
 };

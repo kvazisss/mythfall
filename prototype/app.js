@@ -6,6 +6,7 @@
   const visuals = globalThis.MythfallVisuals;
   const shaders = globalThis.MythfallShaders;
   const hudRenderer = globalThis.MythfallHud;
+  const pikabu = globalThis.MythfallPikabu;
   const graphics=visuals.options;
   const graphicsKey="mythfall.visual.v1";
   try {
@@ -57,6 +58,7 @@
   if (pickupAtlas) pickupImage.src = "../public/assets/" + pickupAtlas.folder + "/" + pickupAtlas.image;
   const actionIcons = {
     start: "play", meta: "upgrades", menu: "back", resume: "play", quit: "quit",
+    records: "achievements", shop: "shop",
     reroll: "reroll_free", "ad-reroll": "reroll_rewarded", revive: "revive",
     "ad-revive": "revive_rewarded", chest: "chest", claim: "gold", "ad-gold": "reward_double",
     "ad-success": "success", "ad-cancel": "cancel", "ad-error": "error",
@@ -100,7 +102,14 @@
   const TUTORIAL_STAGE1_ZOOM = 1.18;
   function activeScale() { return display.scale * cameraZoom; }
   // Dedicated QA entry. Its entire profile lives only in this page.
-  const stand = new URLSearchParams(location.search).get("sandbox") === "1";
+  const params = new URLSearchParams(location.search);
+  const stand = params.get("sandbox") === "1";
+  if (!stand && params.get("reset") === "1") {
+    try { localStorage.removeItem(SAVE_KEY); } catch {}
+    params.delete("reset");
+    const clean = location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash;
+    history.replaceState(null, "", clean);
+  }
   let storageAvailable = true;
   let meta;
   try {
@@ -111,7 +120,7 @@
   }
   let run = null;
   let screen = "menu";
-  let readingRunCodex = false;
+  let pauseSub = null;
   let sandboxOpen = false;
   let sandboxGodMode = false;
   let pauseTab = "build";
@@ -126,13 +135,13 @@
     archer: { check: m => m.kills >= 1000, text: "1 000 убийств" },
     mage: { check: m => m.wins >= 1, text: "Первая победа" },
     druid: { check: m => m.wins >= 3, text: "3 победы" },
-    berserker: { check: m => !!m.premiumHeroes?.berserker, text: "299 ₽ · Премиум", premium: true, price: "299 ₽" },
-    assassin: { check: m => !!m.premiumHeroes?.assassin, text: "299 ₽ · Премиум", premium: true, price: "299 ₽" },
-    necromancer: { check: m => !!m.premiumHeroes?.necromancer, text: "349 ₽ · Премиум", premium: true, price: "349 ₽" },
+    berserker: { check: m => !!m.premiumHeroes?.berserker, text: "99 ₽ · Премиум", premium: true, price: "99 ₽" },
+    assassin: { check: m => !!m.premiumHeroes?.assassin, text: "99 ₽ · Премиум", premium: true, price: "99 ₽" },
+    necromancer: { check: m => !!m.premiumHeroes?.necromancer, text: "99 ₽ · Премиум", premium: true, price: "99 ₽" },
   };
   const premiumGodStore = [
-    { id: "frost", name: "Фрост", title: "Лёд · 8 автоатак", price: "249 ₽" },
-    { id: "volt", name: "Вольт", title: "Молния · 8 автоатак", price: "249 ₽" },
+    { id: "frost", name: "Фрост", title: "Лёд · 8 автоатак", price: "69 ₽" },
+    { id: "volt", name: "Вольт", title: "Молния · 8 автоатак", price: "69 ₽" },
   ];
   const isHeroUnlocked = id => unlockAll || (heroUnlocks[id]?.check(meta) ?? true);
   const locationMeta = {
@@ -152,13 +161,73 @@
   const deathAnimationTime = .6;
   const activeLevel = () => selectedHero === "knight" ? meta.active : meta.heroActive[selectedHero];
 
-  function save() {
+  function save(immediate = false) {
     if (stand) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(meta));
       storageAvailable = true;
     } catch {
       storageAvailable = false;
+    }
+    pikabu?.saveCloud(meta, immediate);
+  }
+
+  let purchaseBusy = false;
+  let rewardedBusy = false;
+  function applyProduct(productId) {
+    const prod = pikabu?.PRODUCTS?.[productId];
+    if (!prod) return false;
+    if (prod.kind === "hero") {
+      meta.premiumHeroes ??= {};
+      meta.premiumHeroes[prod.target] = true;
+    } else if (prod.kind === "god") {
+      meta.premiumGods ??= {};
+      meta.premiumGods[prod.target] = true;
+      if (run?.unlockedGods) run.unlockedGods[prod.target] = true;
+    } else if (prod.kind === "noads") {
+      meta.noAds = true;
+    }
+    return true;
+  }
+  async function runPurchase(productId) {
+    if (purchaseBusy) return;
+    purchaseBusy = true;
+    try {
+      const res = pikabu ? await pikabu.purchase(productId) : { ok: true, usedPlatform: false };
+      if (res?.ok && applyProduct(productId)) {
+        save(true);
+        globalThis.MythfallAudio?.spend?.();
+        renderOverlay(true);
+      }
+    } finally {
+      purchaseBusy = false;
+    }
+  }
+  async function runRewarded(kind) {
+    if (meta.noAds) {
+      if (kind === "reroll") game.reroll(run, true);
+      else if (kind === "revive") game.revive(run, true);
+      else if (kind === "gold") { game.claim(run, meta, true); save(true); }
+      renderOverlay(true);
+      return;
+    }
+    if (!pikabu?.status?.().isPlatform) {
+      ad = kind;
+      renderOverlay(true);
+      return;
+    }
+    if (rewardedBusy) return;
+    rewardedBusy = true;
+    try {
+      const res = await pikabu.showRewarded();
+      if (res?.ok) {
+        if (kind === "reroll") game.reroll(run, true);
+        else if (kind === "revive") game.revive(run, true);
+        else if (kind === "gold") { game.claim(run, meta, true); save(true); }
+      }
+      renderOverlay(true);
+    } finally {
+      rewardedBusy = false;
     }
   }
 
@@ -347,7 +416,7 @@
     if (run.newAchievements?.length) queueAchievements(run.newAchievements);
   }
 
-  function recordScreen() {
+  function recordScreen(inRun = false) {
     const pack = globalThis.MythfallAchievements;
     const catalog = pack?.CATALOG ?? [];
     const cats = pack?.CATEGORIES ?? [{ id: "all", name: "Все" }];
@@ -394,9 +463,7 @@
         '<div class="ach-grid">' + items.map(renderCard).join("") + '</div>';
     }
 
-    return '<div class="stage-bg bg-sanctuary scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
-      '<div class="ach-stage"><div class="stone-box mat-stone ach-window">' +
-      '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОСТИЖЕНИЯ</div></div>' +
+    const inner = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОСТИЖЕНИЯ</div></div>' +
       '<div class="ach-top-records">' +
       Object.entries(game.records).map(([id, label]) => '<div class="res-tile"><b>' +
         number.format(meta.records[id]) + '</b><span>' + label + '</span></div>').join("") +
@@ -407,8 +474,72 @@
       '<div class="ach-summary-bar"><i style="width:' + pct + '%"></i></div>' +
       '</div>' +
       '<div class="ach-list rpg-scroll">' + listHtml + '</div>' +
-      actions(button("menu", "← Назад", { ghost: true, noIcon: true })) +
-      '</div></div></div>';
+      actions(inRun ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← Назад", { ghost: true, noIcon: true }));
+
+    if (inRun) return '<div class="ach-inrun">' + inner + '</div>';
+    return '<div class="stage-bg bg-sanctuary scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
+      '<div class="ach-stage"><div class="stone-box mat-stone ach-window">' + inner + '</div></div></div>';
+  }
+
+  function shopScreen(inRun = false) {
+    const premHeroes = [
+      { id: "berserker", price: "99 ₽", desc: "Два топора · Ярость: ×2 скорость атаки на 6 с" },
+      { id: "assassin", price: "99 ₽", desc: "Кинжалы · Теневой рывок с критическим уроном" },
+      { id: "necromancer", price: "99 ₽", desc: "Гримуар · Призыв 15 скелетов в бою" },
+    ];
+    const premGods = [
+      { id: "frost", name: "Фрост", price: "69 ₽", desc: "Стихия льда · 8 автоатак, замедление и заморозка" },
+      { id: "volt", name: "Вольт", price: "69 ₽", desc: "Стихия молнии · 8 автоатак, цепные разряды и криты" },
+    ];
+    const heroCards = premHeroes.map(item => {
+      const h = heroes[item.id];
+      const owned = isHeroUnlocked(item.id);
+      return '<div class="shop-card' + (owned ? " owned" : "") + '">' +
+        art("hero_" + item.id + "_portrait", "ui-portrait") +
+        '<div class="shop-card-info"><div class="shop-card-title"><b>' + h.name + '</b><span class="shop-tag">Герой</span></div>' +
+        '<div class="shop-card-desc">' + item.desc + '</div></div>' +
+        (owned
+          ? '<span class="shop-owned">Открыт</span>'
+          : '<button type="button" class="shop-buy" data-action="buy-hero" data-value="' + item.id + '">' + item.price + '</button>') +
+        '</div>';
+    }).join("");
+
+    const godCards = premGods.map(item => {
+      const owned = unlockAll || !!meta.premiumGods?.[item.id];
+      return '<div class="shop-card' + (owned ? " owned" : "") + '">' +
+        art("god_" + item.id + "_portrait", "ui-portrait") +
+        '<div class="shop-card-info"><div class="shop-card-title"><b>' + item.name + '</b><span class="shop-tag god">Пантеон</span></div>' +
+        '<div class="shop-card-desc">' + item.desc + '</div></div>' +
+        (owned
+          ? '<span class="shop-owned">Открыт</span>'
+          : '<button type="button" class="shop-buy" data-action="buy-god" data-value="' + item.id + '">' + item.price + '</button>') +
+        '</div>';
+    }).join("");
+
+    const noAdsOwned = unlockAll || !!meta.noAds;
+    const noAdsCard = '<div class="shop-card vip' + (noAdsOwned ? " owned" : "") + '">' +
+      '<div class="shop-noads-icon">' + icon("menu_noads") + '</div>' +
+      '<div class="shop-card-info"><div class="shop-card-title"><b>Отключить рекламу</b><span class="shop-tag vip">VIP</span></div>' +
+      '<div class="shop-card-desc">Мгновенные бонусы без просмотра рекламы: удвоение золота, дополнительные рероллы и воскрешение</div></div>' +
+      (noAdsOwned
+        ? '<span class="shop-owned">Активно</span>'
+        : '<button type="button" class="shop-buy" data-action="buy-noads">89 ₽</button>') +
+      '</div>';
+
+    const inner = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">МАГАЗИН</div></div>' +
+      '<div class="shop-body rpg-scroll">' +
+      '<div class="ach-section-head"><span>Премиум-герои</span><b>' + premHeroes.filter(x => isHeroUnlocked(x.id)).length + ' / 3</b></div>' +
+      '<div class="shop-grid">' + heroCards + '</div>' +
+      '<div class="ach-section-head"><span>Божества Пантеона</span><b>' + premGods.filter(x => unlockAll || meta.premiumGods?.[x.id]).length + ' / 2</b></div>' +
+      '<div class="shop-grid two">' + godCards + '</div>' +
+      '<div class="ach-section-head"><span>Комфорт и VIP</span><b>' + (noAdsOwned ? "1 / 1" : "0 / 1") + '</b></div>' +
+      noAdsCard +
+      '</div>' +
+      actions(inRun ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← Назад", { ghost: true, noIcon: true }));
+
+    if (inRun) return '<div class="shop-inrun">' + inner + '</div>';
+    return '<div class="stage-bg bg-realms scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
+      '<div class="menu-modal-stage"><div class="stone-box mat-stone shop-window">' + inner + '</div></div></div>';
   }
 
   function runReport() {
@@ -434,12 +565,13 @@
   function renderOverlay(force = false) {
     saveOutcome();
     const inDeathAnimation = deathAge !== null && deathAge < deathAnimationTime;
-    const current = inDeathAnimation ? "playing" : ad ? "ad" : sandboxOpen ? "sandbox" : readingRunCodex ? "encyclopedia" : run?.phase ?? screen;
+    const current = inDeathAnimation ? "playing" : ad ? "ad" : sandboxOpen ? "sandbox" : pauseSub ? pauseSub : run?.phase ?? screen;
     const sameScreen = rendered === current;
     if (!force && sameScreen) return;
     rendered = current;
     overlay.hidden = current === "playing";
-    const isMenuStage = ["menu", "hero", "location", "records", "meta", "settings"].includes(current) || (current === "encyclopedia" && !readingRunCodex);
+    const inRunSub = !!pauseSub;
+    const isMenuStage = !inRunSub && ["menu", "hero", "location", "records", "meta", "settings", "shop", "encyclopedia"].includes(current);
     overlay.classList.toggle("menu-backdrop", isMenuStage);
     if (globalThis.MythfallAudio) {
       if (!run) globalThis.MythfallAudio.setMode("menu");
@@ -449,21 +581,24 @@
     }
     if (overlay.hidden) return;
     panel.classList.toggle("full-screen", isMenuStage);
-    panel.classList.toggle("wide", ["sandbox"].includes(current) || (current === "encyclopedia" && readingRunCodex));
+    panel.classList.toggle("wide", ["sandbox"].includes(current) || inRunSub);
     panel.classList.toggle("meta-panel", false);
-    panel.classList.toggle("achievements-panel", false);
+    panel.classList.toggle("achievements-panel", inRunSub && current === "records");
+    panel.classList.toggle("shop-modal", inRunSub && current === "shop");
     panel.classList.toggle("pause-modal", current === "pause");
     panel.classList.toggle("centered-modal", ["death", "chest", "result", "ad"].includes(current));
     panel.classList.toggle("settings-modal", false);
     panel.classList.toggle("reward-panel", current === "level");
-    panel.classList.toggle("codex-panel", current === "sandbox" || (current === "encyclopedia" && readingRunCodex));
-    panel.classList.toggle("mat-tome", current === "encyclopedia" && readingRunCodex);
+    panel.classList.toggle("codex-panel", current === "sandbox" || (current === "encyclopedia" && inRunSub));
+    panel.classList.toggle("mat-tome", current === "encyclopedia" && inRunSub);
+    panel.classList.toggle("mat-stone", inRunSub && (current === "records" || current === "shop"));
     panel.classList.toggle("mat-basalt", ["death", "result"].includes(current));
     panel.classList.toggle("no-anim", sameScreen);
     panel.setAttribute("aria-live", current === "encyclopedia" || current === "sandbox" ? "off" : "polite");
     const hero = heroes[run?.hero ?? selectedHero];
     let html = "";
-    if (current === "records") html = recordScreen();
+    if (current === "records") html = recordScreen(inRunSub);
+    else if (current === "shop") html = shopScreen(inRunSub);
     else if (current === "menu") {
       const firstTime = !isTutorialDone();
       html = '<div class="stage-bg bg-artifact scrim-main"><div class="bg-fx" aria-hidden="true"></div>' +
@@ -477,12 +612,13 @@
         button("meta", "Улучшения", { icon: "upgrades" }) +
         '<div class="main-row2">' +
         button("encyclopedia", "Кодекс", { icon: "chest" }) +
-        button("records", "Достижения", { noIcon: true }) + "</div>" +
+        button("records", "Достижения", { icon: "achievements" }) + "</div>" +
         (firstTime
           ? '<div class="main-row-util single">' + button("settings", "Настройки", { ghost: true, noIcon: true }) + "</div>"
           : '<div class="main-row-util">' +
             button("settings", "Настройки", { ghost: true, noIcon: true }) +
             button("tutorial-start", "Обучение", { ghost: true, noIcon: true }) + "</div>") +
+        '<button type="button" class="shop-btn" data-action="shop">' + icon("shop") + '<span class="button-label">Магазин</span></button>' +
         "</div></div>" +
         '<footer class="main-footer"><div class="profile-bar">' +
         '<div class="p-stat" title="Золото">' + icon("gold") + meta.gold + '</div>' +
@@ -620,11 +756,11 @@
         '<div class="sb-section"><h3>Все 48 автоатак Пантеона (клик — добавить / +1 ур.)</h3>' + autoGroups + "</div></div>";
     } else if (current === "encyclopedia") {
       const codexInner = '<div class="codex"><header class="codex-title"><h1>Кодекс</h1>' +
-        (readingRunCodex ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← В меню", { ghost: true, noIcon: true })) + '</header>' +
+        (inRunSub ? button("codex-back", "← К паузе", { ghost: true, noIcon: true }) : button("menu", "← В меню", { ghost: true, noIcon: true })) + '</header>' +
         '<input id="codex-search" type="search" placeholder="Поиск..." autocomplete="off">' +
         '<nav class="codex-filters" aria-label="Разделы энциклопедии"></nav><p class="codex-count" role="status"></p>' +
         '<div class="codex-results" tabindex="0" role="region" aria-label="Статьи энциклопедии"></div></div>';
-      html = readingRunCodex
+      html = inRunSub
         ? codexInner
         : '<div class="stage-bg bg-sanctuary scrim-center"><div class="bg-fx" aria-hidden="true"></div>' +
           '<div class="menu-modal-stage"><div class="stone-box mat-tome codex-window">' + codexInner + '</div></div></div>';
@@ -693,7 +829,7 @@
             '<span class="reward-detail">' + rewardDetail(item) + "</span></span></button>";
         }).join("") + "</div>" +
         actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }),
-          button("ad-reroll", "За рекламу · " + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" }));
+          button("ad-reroll", (meta.noAds ? "Бонус VIP · " : "За рекламу · ") + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" }));
     } else if (current === "pause") {
       const autoEntries = Object.entries(run.auto);
       let tabHtml = "";
@@ -751,9 +887,14 @@
         '<button type="button" class="p-tab' + (pauseTab === "stats" ? " active" : "") + '" data-action="pause-tab" data-value="stats">Статы</button>' +
         '<button type="button" class="p-tab' + (pauseTab === "settings" ? " active" : "") + '" data-action="pause-tab" data-value="settings">Настройки</button></div>' +
         '<div class="p-body rpg-scroll">' + tabHtml + '</div>' +
+        '<div class="p-menu-links">' +
+        button("encyclopedia", "Кодекс", { icon: "chest" }) +
+        button("records", "Достижения", { icon: "achievements" }) +
+        '<button type="button" class="shop-btn" data-action="shop">' + icon("shop") + '<span class="button-label">Магазин</span></button>' +
+        (stand ? button("sandbox-open", "Тест", { noIcon: true }) : "") +
+        '</div>' +
         '<footer class="p-foot">' + button("quit", "Выйти", { danger: true, noIcon: true }) +
-        '<div class="p-foot-right">' + button("encyclopedia", "Кодекс", { ghost: true }) + (stand ? button("sandbox-open", "Тест", { ghost: true }) : "") +
-        button("resume", "Продолжить", { primary: true }) + "</div></footer>";
+        button("resume", "Продолжить", { primary: true }) + "</footer>";
     } else if (current === "death") {
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">' + (run.hero === "archer" ? "ЛУЧНИЦА ПАЛА" : hero.name.toUpperCase() + " ПАЛ") + '</div></div>' +
         '<div class="modal-hero-center">' + art("hero_" + run.hero + "_portrait", "ui-portrait") + '</div>' +
@@ -762,7 +903,7 @@
         '<div class="res-tile">' + icon("menu_kills") + '<b>' + run.kills + '</b><span>Убийства</span></div>' +
         '</div>' +
         actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
-          button("ad-revive", "За рекламу · " + run.adRevives, { ghost: true, disabled: !run.adRevives }),
+          button("ad-revive", (meta.noAds ? "VIP-возрождение · " : "За рекламу · ") + run.adRevives, { ghost: true, disabled: !run.adRevives }),
           button("quit", "Завершить", { danger: true, noIcon: true }));
     } else if (current === "chest") {
       const reward = run.reward;
@@ -788,7 +929,7 @@
         '</div>' +
         runReport() +
         (run.claimed ? actions(button("menu", "Главное меню", { primary: true })) :
-          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", "Удвоить золото")));
+          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить (VIP)" : "Удвоить золото")));
     } else if (current === "ad") {
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОБРОВОЛЬНАЯ РЕКЛАМА</div></div>' +
         '<p class="modal-sub">Выберите тестовый исход просмотра. Награду выдаёт подтверждённый успех.</p>' +
@@ -820,7 +961,7 @@
     restoreScrolls(savedScrolls);
     if (current === "sandbox") return;
     if (current === "encyclopedia") {
-      globalThis.MythfallEncyclopedia.mount(panel.querySelector(".codex"), art, upgrades, readingRunCodex ? run : null);
+      globalThis.MythfallEncyclopedia.mount(panel.querySelector(".codex"), art, upgrades, inRunSub ? run : null);
       if (isMenuStage && graphics.quality !== "low") shaders?.mountMenuShader(panel.querySelector(".stage-bg"));
       panel.querySelector("#codex-search").focus({ preventScroll: true });
       return;
@@ -845,7 +986,7 @@
     sandboxGodMode = false;
     unlockAll = false;
     if (stand) { meta = game.profile(); selectedHero = "knight"; difficulty = 0; selectedHeat = 0; }
-    readingRunCodex = false;
+    pauseSub = null;
     sandboxOpen = false;
     tutorial = null;
     cameraZoom = 1;
@@ -1031,7 +1172,14 @@
     if (ad && !["ad-success", "ad-cancel", "ad-error"].includes(action)) return;
     const fromCodex = screen === "encyclopedia";
     switch (action) {
-      case "records": if (!run) screen = "records"; break;
+      case "records":
+        if (run?.phase === "pause") pauseSub = "records";
+        else if (!run) screen = "records";
+        break;
+      case "shop":
+        if (run?.phase === "pause") pauseSub = "shop";
+        else if (!run) screen = "shop";
+        break;
       case "hero":
         if (!run && ["menu", "hero"].includes(screen) && Object.hasOwn(heroes, value)) {
           selectedHero = value;
@@ -1040,19 +1188,20 @@
         }
         break;
       case "buy-hero":
-        if (!run && value && heroUnlocks[value]?.premium) {
-          meta.premiumHeroes ??= {};
-          meta.premiumHeroes[value] = true;
-          save();
+        if (value && heroUnlocks[value]?.premium) {
+          runPurchase("hero_" + value);
+          return;
         }
         break;
       case "buy-god":
-        if (!run && (value === "frost" || value === "volt")) {
-          meta.premiumGods ??= {};
-          meta.premiumGods[value] = true;
-          save();
+        if (value === "frost" || value === "volt") {
+          runPurchase("god_" + value);
+          return;
         }
         break;
+      case "buy-noads":
+        runPurchase("vip_noads");
+        return;
       case "flow-hero":
         if (!run) screen = "hero";
         break;
@@ -1128,7 +1277,7 @@
         if (run && ["playing", "pause"].includes(run.phase)) {
           run.phase = "pause";
           sandboxOpen = true;
-          readingRunCodex = false;
+          pauseSub = null;
         }
         break;
       case "sb-resume":
@@ -1323,10 +1472,10 @@
         }
         break;
       case "encyclopedia":
-        if (run?.phase === "pause") readingRunCodex = true;
+        if (run?.phase === "pause") pauseSub = "encyclopedia";
         else if (!run && screen === "menu") screen = "encyclopedia";
         break;
-      case "codex-back": readingRunCodex = false; break;
+      case "codex-back": pauseSub = null; break;
       case "menu": if (!run || run.claimed || sandboxOpen) menu(); break;
       case "upgrade": {
         if (run || screen !== "meta") break;
@@ -1369,9 +1518,15 @@
       case "claim":
         if (run?.phase === "result" && !run.claimed) { game.claim(run, meta); save(); menu(); }
         break;
-      case "ad-reroll": if (run?.phase === "level" && run.adRerolls) ad = "reroll"; break;
-      case "ad-revive": if (run?.phase === "death" && run.adRevives) ad = "revive"; break;
-      case "ad-gold": if (run?.phase === "result" && !run.claimed) ad = "gold"; break;
+      case "ad-reroll":
+        if (run?.phase === "level" && run.adRerolls) { runRewarded("reroll"); return; }
+        break;
+      case "ad-revive":
+        if (run?.phase === "death" && run.adRevives) { runRewarded("revive"); return; }
+        break;
+      case "ad-gold":
+        if (run?.phase === "result" && !run.claimed) { runRewarded("gold"); return; }
+        break;
       case "ad-success":
         if (ad === "reroll") game.reroll(run, true);
         if (ad === "revive") game.revive(run, true);
@@ -1469,7 +1624,7 @@
       dispatch("sb-resume");
       return;
     }
-    if (readingRunCodex && event.code === "Escape") {
+    if (pauseSub && event.code === "Escape") {
       event.preventDefault();
       dispatch("codex-back");
       return;
@@ -1484,7 +1639,7 @@
       dispatch("flow-hero");
       return;
     }
-    if (!run && ["records", "encyclopedia", "settings", "meta"].includes(screen) && event.code === "Escape") {
+    if (!run && ["records", "encyclopedia", "settings", "meta", "shop"].includes(screen) && event.code === "Escape") {
       event.preventDefault();
       dispatch("menu");
       return;
@@ -1516,6 +1671,13 @@
     keys.clear();
     resetTouchJoy();
     if (run?.phase === "playing") dispatch("pause");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      keys.clear();
+      resetTouchJoy();
+      if (run?.phase === "playing") dispatch("pause");
+    }
   });
 
   function canvasTouchPoint(touch) {
@@ -2060,6 +2222,7 @@
       finished = true;
       if (fill) fill.style.width = "100%";
       if (label) label.textContent = "Готово · 100%";
+      pikabu?.gameStarted();
       setTimeout(() => {
         loader.classList.add("done");
         setTimeout(() => loader.remove(), 380);
@@ -2091,6 +2254,34 @@
     pauseBtn: hudHitboxes.pauseBtn,
     joyActive: touchJoy.active,
   }) : null;
+
+  if (!stand && pikabu) {
+    pikabu.init({
+      onCloudData(cloud) {
+        meta = pikabu.mergeProfile(meta, cloud, game);
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch {}
+        difficulty = Math.min(difficulty, meta.difficulty);
+        renderOverlay(true);
+      },
+      onPurchases(ids) {
+        let changed = false;
+        for (const id of ids) if (applyProduct(id)) changed = true;
+        if (changed) {
+          save(true);
+          renderOverlay(true);
+        }
+      },
+      onPauseAudio() {
+        keys.clear();
+        resetTouchJoy();
+        if (run?.phase === "playing") dispatch("pause");
+        globalThis.MythfallAudio?.setMode("silent");
+      },
+      onResumeAudio() {
+        renderOverlay(true);
+      },
+    });
+  }
 
   window.addEventListener("resize", resize);
   resize();

@@ -111,7 +111,7 @@ async function runViewport(vp) {
           const cEl = document.querySelector(${JSON.stringify(centerSel)});
           if (cEl) {
             const r = cEl.getBoundingClientRect();
-            box = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) };
+            box = { x: Math.round(r.left), y: Math.round(r.top), w: cEl.offsetWidth, h: cEl.offsetHeight, bottom: Math.round(r.bottom) };
             centerErr = Math.round(Math.abs((r.left + r.width / 2) - vw / 2));
           }
         }
@@ -183,13 +183,13 @@ async function runViewport(vp) {
 
     // 3. Upgrades + zero layout shift on hero switch
     await evalJs("document.querySelector('[data-action=meta]').click()");
-    await delay(300);
+    await delay(420);
     const meta0 = await auditLayout("meta", ".meta-window");
     check(meta0?.box && meta0.box.bottom <= vp.height + 2, `meta: window overflows bottom (${meta0?.box?.bottom} > ${vp.height})`);
     for (let s = 0; s < 3; s++) {
       await evalJs("document.querySelector('[data-action=meta-hero-step][data-value=\"1\"]').click()");
       await delay(120);
-      const metaN = await evalJs("(() => { const r = document.querySelector('.meta-window')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; })()");
+      const metaN = await evalJs("(() => { const el = document.querySelector('.meta-window'); return el ? { w: el.offsetWidth, h: el.offsetHeight } : null; })()");
       check(metaN && Math.abs(metaN.w - meta0.box.w) <= 1 && Math.abs(metaN.h - meta0.box.h) <= 1,
         `meta: window resized on hero step ${s + 1} (${meta0.box.w}x${meta0.box.h} -> ${metaN?.w}x${metaN?.h})`);
     }
@@ -203,7 +203,7 @@ async function runViewport(vp) {
     const set0 = await auditLayout("settings", ".settings-window");
     await evalJs("document.querySelector('.audio-tick[data-value=\"volume:25\"]')?.click()");
     await delay(120);
-    const set1 = await evalJs("(() => { const r = document.querySelector('.settings-window')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; })()");
+    const set1 = await evalJs("(() => { const el = document.querySelector('.settings-window'); return el ? { w: el.offsetWidth, h: el.offsetHeight } : null; })()");
     check(set1 && Math.abs(set1.w - set0.box.w) <= 1 && Math.abs(set1.h - set0.box.h) <= 1,
       `settings: window resized on volume click (${set0.box.w}x${set0.box.h} -> ${set1?.w}x${set1?.h})`);
     await evalJs("document.querySelector('[data-action=menu]').click()");
@@ -216,6 +216,15 @@ async function runViewport(vp) {
     await evalJs("document.querySelector('[data-action=menu]').click()");
     await delay(150);
 
+    // 5b. Shop (from Main Menu) + zero layout shift on purchase
+    await evalJs("document.querySelector('[data-action=shop]').click()");
+    await delay(300);
+    const shop0 = await auditLayout("shop", ".shop-window");
+    check(shop0?.box && shop0.box.bottom <= vp.height + 2, `shop: window overflows bottom (${shop0?.box?.bottom} > ${vp.height})`);
+    await snap("08_shop");
+    await evalJs("document.querySelector('[data-action=menu]').click()");
+    await delay(150);
+
     // 6. Hero Select + stable dossier height on hero switch
     await evalJs("document.querySelector('[data-action=flow-hero]').click()");
     await delay(300);
@@ -223,7 +232,7 @@ async function runViewport(vp) {
     for (let s = 0; s < 3; s++) {
       await evalJs("document.querySelector('[data-action=hero-step][data-value=\"1\"]').click()");
       await delay(120);
-      const heroN = await evalJs("(() => { const r = document.querySelector('.hero-dossier')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; })()");
+      const heroN = await evalJs("(() => { const el = document.querySelector('.hero-dossier'); return el ? { w: el.offsetWidth, h: el.offsetHeight } : null; })()");
       check(heroN && Math.abs(heroN.w - hero0.box.w) <= 2 && Math.abs(heroN.h - hero0.box.h) <= 2,
         `hero: dossier resized on step ${s + 1} (${hero0.box.w}x${hero0.box.h} -> ${heroN?.w}x${heroN?.h})`);
     }
@@ -277,11 +286,26 @@ async function runViewport(vp) {
         for (const tab of ["stats", "settings", "build"]) {
           await evalJs(`document.querySelector('[data-action=pause-tab][data-value=${tab}]')?.click()`);
           await delay(120);
-          const pauseN = await evalJs("(() => { const r = document.querySelector('.pause-modal')?.getBoundingClientRect(); return r ? { w: Math.round(r.width), h: Math.round(r.height) } : null; })()");
+          const pauseN = await evalJs("(() => { const el = document.querySelector('.pause-modal'); return el ? { w: el.offsetWidth, h: el.offsetHeight } : null; })()");
           check(pauseN && Math.abs(pauseN.w - pause0.box.w) <= 1 && Math.abs(pauseN.h - pause0.box.h) <= 1,
             `pause: modal resized on tab '${tab}' (${pause0.box.w}x${pause0.box.h} -> ${pauseN?.w}x${pauseN?.h})`);
         }
         await snap("07_pause");
+
+        // Open Achievements from Pause and return
+        await evalJs("document.querySelector('[data-action=records]')?.click()");
+        await delay(280);
+        await auditLayout("pause-records", ".achievements-panel");
+        await evalJs("document.querySelector('[data-action=codex-back]')?.click()");
+        await delay(180);
+
+        // Open Shop from Pause and return
+        await evalJs("document.querySelector('[data-action=shop]')?.click()");
+        await delay(280);
+        await auditLayout("pause-shop", ".shop-modal");
+        await evalJs("document.querySelector('[data-action=codex-back]')?.click()");
+        await delay(180);
+        check(await evalJs("!!document.querySelector('.pause-modal')"), "pause: did not return to pause modal from shop");
       }
     }
 
