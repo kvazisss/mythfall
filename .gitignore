@@ -8,7 +8,8 @@ desktop.ini
 # Dependencies
 node_modules/
 
-# Heavy raw source art & local QA screenshots (runtime game uses public/assets/)
+# Heavy raw source art, local QA screenshots & build archives
 /assets/
+/dist/
 /docs/visual/
 /references/
