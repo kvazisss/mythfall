@@ -201,34 +201,36 @@
     try {
       if (typeof pkb.store.getProducts === "function") {
         try {
-          const products = await withTimeout(pkb.store.getProducts(), 3500);
-          if (Array.isArray(products)) {
-            let changed = false;
-            for (const p of products) {
-              const id = p?.productId ?? p?.id;
-              if (id && PRODUCTS[id]) {
-                const label = formatProductPrice(p);
-                if (label && catalogPrices[id] !== label) {
-                  catalogPrices[id] = label;
-                  changed = true;
-                }
+          const rawProducts = await withTimeout(pkb.store.getProducts(), 3500);
+          const products = Array.isArray(rawProducts)
+            ? rawProducts
+            : (Array.isArray(rawProducts?.products) ? rawProducts.products : []);
+          let changed = false;
+          for (const p of products) {
+            const id = p?.productId ?? p?.id;
+            if (id && PRODUCTS[id]) {
+              const label = formatProductPrice(p);
+              if (label && catalogPrices[id] !== label) {
+                catalogPrices[id] = label;
+                changed = true;
               }
             }
-            if (changed) callbacks.onCatalog?.();
           }
+          if (changed) callbacks.onCatalog?.();
         } catch {}
       }
 
       const owned = new Set();
       if (typeof pkb.store.getPurchases === "function") {
-        const list = await withTimeout(pkb.store.getPurchases(), 4000);
-        if (Array.isArray(list)) {
-          for (const item of list) {
-            const id = typeof item === "string"
-              ? item
-              : (item?.productId ?? item?.id ?? item?.product_id);
-            if (id && PRODUCTS[id]) owned.add(id);
-          }
+        const rawList = await withTimeout(pkb.store.getPurchases(), 4000);
+        const list = Array.isArray(rawList)
+          ? rawList
+          : (Array.isArray(rawList?.purchases) ? rawList.purchases : []);
+        for (const item of list) {
+          const id = typeof item === "string"
+            ? item
+            : (item?.productId ?? item?.id ?? item?.product_id);
+          if (id && PRODUCTS[id]) owned.add(id);
         }
       }
       const ids = Array.from(owned);
@@ -395,7 +397,7 @@
       callbacks.onPauseAudio?.();
       try {
         const rew = pkb.ads.rewarded;
-        if (!rew.isSupported) return { ok: false, usedPlatform: true, unavailable: true };
+        if (rew.isSupported === false) return { ok: false, usedPlatform: true, unavailable: true };
         const can = typeof rew.canShow === "function" ? await rew.canShow() : true;
         if (!can) return { ok: false, usedPlatform: true, unavailable: true };
         const res = await rew.show();

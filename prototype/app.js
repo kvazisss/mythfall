@@ -242,7 +242,8 @@
       renderOverlay(true);
       return;
     }
-    if (!pikabu?.status?.().isPlatform) {
+    const st = pikabu?.status?.();
+    if (!st?.isPlatform && !st?.isInIframe) {
       ad = kind;
       renderOverlay(true);
       return;
@@ -255,6 +256,12 @@
         if (kind === "reroll") game.reroll(run, true);
         else if (kind === "revive") game.revive(run, true);
         else if (kind === "gold") { game.claim(run, meta, true); save(true); }
+        setShopNotice(null);
+      } else {
+        setShopNotice(
+          res?.unavailable ? "Реклама сейчас недоступна" : "Просмотр рекламы не завершён — награда не выдана",
+          "warn"
+        );
       }
       renderOverlay(true);
     } finally {
@@ -871,6 +878,7 @@
             '<span class="button-label"><strong>' + item.name + "</strong>" + godBadge(item, run.hero) +
             '<span class="reward-detail">' + rewardDetail(item) + "</span></span></button>";
         }).join("") + "</div>" +
+        (shopNotice ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>' : "") +
         actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }),
           button("ad-reroll", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" }));
     } else if (current === "pause") {
@@ -945,6 +953,7 @@
         '<div class="res-tile">' + icon("menu_time") + '<b>' + clock(run.elapsed) + '</b><span>Время</span></div>' +
         '<div class="res-tile">' + icon("menu_kills") + '<b>' + run.kills + '</b><span>Убийства</span></div>' +
         '</div>' +
+        (shopNotice ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>' : "") +
         actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
           button("ad-revive", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRevives, { ghost: true, disabled: !run.adRevives }),
           button("quit", "Завершить", { danger: true, noIcon: true }));
@@ -971,8 +980,9 @@
         '<div class="res-tile">' + icon("menu_gold") + '<b style="color:var(--gold)">' + goldVal + '</b><span>Золото</span></div>' +
         '</div>' +
         runReport() +
+        (shopNotice ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>' : "") +
         (run.claimed ? actions(button("menu", "Главное меню", { primary: true })) :
-          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить золото" : "Удвоить золото")));
+          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить золото (без рекламы)" : "Удвоить золото")));
     } else if (current === "ad") {
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОБРОВОЛЬНАЯ РЕКЛАМА</div></div>' +
         '<p class="modal-sub">Выберите тестовый исход просмотра. Награду выдаёт подтверждённый успех.</p>' +
