@@ -48,9 +48,9 @@
   }
 
   function isLikelyGamePushHost() {
+    if (isLikelyPikabuHost()) return false;
     const ref = (document.referrer || "").toLowerCase();
-    const host = (location.hostname || "").toLowerCase();
-    return ref.includes("gamepush.com") || host.includes("gamepush.com") || host.includes("eponesh.com");
+    return ref.includes("gamepush.com");
   }
 
   function withTimeout(promise, ms) {
@@ -60,7 +60,7 @@
     ]);
   }
 
-  async function waitForPikabuGlobal(maxMs = 3500) {
+  async function waitForPikabuGlobal(maxMs = 6000) {
     if (globalThis.PkbSDK && typeof globalThis.PkbSDK.init === "function") return globalThis.PkbSDK;
     if (isLocalStandalone() || isLikelyGamePushHost()) return null;
     const deadline = Date.now() + maxMs;
@@ -429,6 +429,11 @@
   async function purchase(productId) {
     if (!PRODUCTS[productId]) return { ok: false, usedPlatform: false, reason: "invalid" };
     if (initPromise && !initialized) await initPromise;
+    if (!mode && (globalThis.PkbSDK || globalThis.__mythfallGP)) {
+      initPromise = null;
+      initialized = false;
+      await init();
+    }
 
     if (mode === "pikabu" && pkb?.store && typeof pkb.store.purchase === "function") {
       callbacks.onPauseAudio?.();

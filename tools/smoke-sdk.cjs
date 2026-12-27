@@ -207,3 +207,35 @@ test("Security: inside iframe with no SDK, mock purchases are NEVER granted", as
   assert.equal(res.ok, false);
   assert.equal(res.reason, "unavailable");
 });
+
+test("Regression: async PkbSDK loading on s3.eponesh.com inside Pikabu iframe initializes & opens purchase", async () => {
+  const { api, win } = loadSdkInSandbox({
+    inIframe: true,
+    hostname: "s3.eponesh.com",
+    referrer: "https://games.pikabu.ru/sandbox/926ee66e-62b7-4b37-be7c-bed2126e6f99",
+    pkbGlobal: null,
+  });
+
+  // Simulate async <script src="https://games.pikabu.ru/sdk/sdk.js"> arriving 120ms after init() starts
+  setTimeout(() => {
+    win.PkbSDK = {
+      init: async () => ({
+        player: { isAuthorized: true, id: "u1" },
+        store: {
+          getProducts: async () => [{ productId: "hero_berserker", price: 9900, currency: "RUB" }],
+          getPurchases: async () => [],
+          purchase: async ({ productId }) => ({ success: true, purchase: { productId } }),
+        },
+        ads: { rewarded: { isSupported: true, canShow: async () => true, show: async () => ({ reward: true }) } },
+        gameStarted: () => {},
+      }),
+    };
+  }, 120);
+
+  const ok = await api.init({});
+  assert.equal(ok, true);
+  assert.equal(api.status().mode, "pikabu");
+  assert.equal(api.getPriceLabel("hero_berserker"), "99 ₽");
+  const buy = await api.purchase("hero_berserker");
+  assert.equal(buy.ok, true);
+});
