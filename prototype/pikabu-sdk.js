@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const PIKABU_CLOUD_KEY = "mythfall_save_v1";
   const GP_CLOUD_FIELD = "save_v1";
   const PRODUCTS = {
     hero_berserker: { id: "hero_berserker", kind: "hero", target: "berserker", price: 99, currency: "₽", title: "Герой Берсерк" },
@@ -12,8 +11,6 @@
     vip_noads: { id: "vip_noads", kind: "noads", target: "noAds", price: 89, currency: "₽", title: "Отключение рекламы" },
   };
 
-  let mode = null; // "pikabu" | "gamepush" | null
-  let pkb = null;
   let gp = null;
   let initPromise = null;
   let initialized = false;
@@ -41,18 +38,6 @@
     );
   }
 
-  function isLikelyPikabuHost() {
-    const ref = (document.referrer || "").toLowerCase();
-    const host = (location.hostname || "").toLowerCase();
-    return ref.includes("pikabu.ru") || host.includes("pikabu.ru");
-  }
-
-  function isLikelyGamePushHost() {
-    const ref = (document.referrer || "").toLowerCase();
-    const host = (location.hostname || "").toLowerCase();
-    return ref.includes("gamepush.com") || host.includes("gamepush.com") || host.includes("eponesh.com");
-  }
-
   function withTimeout(promise, ms) {
     return Promise.race([
       Promise.resolve(promise),
@@ -60,20 +45,9 @@
     ]);
   }
 
-  async function waitForPikabuGlobal(maxMs = 3500) {
-    if (globalThis.PkbSDK && typeof globalThis.PkbSDK.init === "function") return globalThis.PkbSDK;
-    if (isLocalStandalone() || isLikelyGamePushHost()) return null;
-    const deadline = Date.now() + maxMs;
-    while (Date.now() < deadline) {
-      if (globalThis.PkbSDK && typeof globalThis.PkbSDK.init === "function") return globalThis.PkbSDK;
-      await new Promise(r => setTimeout(r, 60));
-    }
-    return null;
-  }
-
-  function waitForGP(maxMs = 5000) {
+  function waitForGP(maxMs = 6000) {
     if (globalThis.__mythfallGP) return Promise.resolve(globalThis.__mythfallGP);
-    if (isLocalStandalone() || isLikelyPikabuHost()) return Promise.resolve(null);
+    if (isLocalStandalone()) return Promise.resolve(null);
     return new Promise(resolve => {
       let done = false;
       const finish = instance => {
@@ -110,13 +84,9 @@
   }
 
   function readCloud() {
+    if (!gp?.player || typeof gp.player.get !== "function") return null;
     try {
-      let raw = null;
-      if (mode === "pikabu" && pkb?.storage && typeof pkb.storage.get === "function") {
-        raw = pkb.storage.get(PIKABU_CLOUD_KEY);
-      } else if (mode === "gamepush" && gp?.player && typeof gp.player.get === "function") {
-        raw = gp.player.get(GP_CLOUD_FIELD);
-      }
+      const raw = gp.player.get(GP_CLOUD_FIELD);
       if (!raw) return null;
       if (typeof raw === "string") return JSON.parse(raw);
       return typeof raw === "object" ? raw : null;
@@ -126,32 +96,27 @@
   }
 
   async function flushCloudSave() {
-    if (!pendingCloudMeta) return;
+    if (!gp?.player || !pendingCloudMeta) return;
     const data = pendingCloudMeta;
     pendingCloudMeta = null;
     // Never persist platform purchase flags inside generic cloud save blob
     const clean = { ...data, noAds: false, premiumHeroes: {}, premiumGods: {} };
     try {
-      if (mode === "pikabu" && pkb?.storage) {
-        pkb.storage.set(PIKABU_CLOUD_KEY, clean);
-        if (typeof pkb.storage.flush === "function") await pkb.storage.flush();
-      } else if (mode === "gamepush" && gp?.player) {
-        if (typeof gp.player.set === "function") gp.player.set(GP_CLOUD_FIELD, JSON.stringify(clean));
-        if (typeof gp.player.sync === "function") await gp.player.sync();
-      }
+      if (typeof gp.player.set === "function") gp.player.set(GP_CLOUD_FIELD, JSON.stringify(clean));
+      if (typeof gp.player.sync === "function") await gp.player.sync();
     } catch {
       // Cloud write errors must never crash gameplay
     }
   }
 
   function saveCloud(meta, immediate = false) {
-    if (!mode || !meta) return;
+    if (!gp?.player || !meta) return;
     pendingCloudMeta = structuredClone ? structuredClone(meta) : JSON.parse(JSON.stringify(meta));
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     if (immediate) {
       flushCloudSave();
     } else {
-      saveTimer = setTimeout(() => { saveTimer = null; flushCloudSave(); }, 1200);
+      saveTimer = setTimeout(() => { saveTimer = null; flushCloudSave(); }, 1500);
     }
   }
 
@@ -166,8 +131,8 @@
     merged.kills = Math.max(l.kills, c.kills);
     merged.difficulty = Math.max(l.difficulty, c.difficulty);
     merged.active = Math.max(l.active, c.active);
-    // Keep purchase ownership strictly controlled by platform store when on platform or in iframe
-    if (!mode && !isInIframe()) {
+    // Keep purchase ownership strictly controlled by platform SDK (gp.payments) when on platform
+    if (!gp && !isInIframe()) {
       merged.noAds = !!(l.noAds || c.noAds);
       for (const k of Object.keys(c.premiumHeroes || {})) if (c.premiumHeroes[k]) merged.premiumHeroes[k] = true;
       for (const k of Object.keys(c.premiumGods || {})) if (c.premiumGods[k]) merged.premiumGods[k] = true;
@@ -196,51 +161,7 @@
     return merged;
   }
 
-  async function syncPikabuStore() {
-    if (!pkb?.store) return [];
-    try {
-      if (typeof pkb.store.getProducts === "function") {
-        try {
-          const products = await withTimeout(pkb.store.getProducts(), 3500);
-          if (Array.isArray(products)) {
-            let changed = false;
-            for (const p of products) {
-              const id = p?.productId ?? p?.id;
-              if (id && PRODUCTS[id]) {
-                const label = formatProductPrice(p);
-                if (label && catalogPrices[id] !== label) {
-                  catalogPrices[id] = label;
-                  changed = true;
-                }
-              }
-            }
-            if (changed) callbacks.onCatalog?.();
-          }
-        } catch {}
-      }
-
-      const owned = new Set();
-      if (typeof pkb.store.getPurchases === "function") {
-        const list = await withTimeout(pkb.store.getPurchases(), 4000);
-        if (Array.isArray(list)) {
-          for (const item of list) {
-            const id = typeof item === "string"
-              ? item
-              : (item?.productId ?? item?.id ?? item?.product_id);
-            if (id && PRODUCTS[id]) owned.add(id);
-          }
-        }
-      }
-      const ids = Array.from(owned);
-      // Authoritative sync: always pass ids (even []) so stale localStorage flags are cleared
-      callbacks.onPurchases?.(ids, true);
-      return ids;
-    } catch {
-      return [];
-    }
-  }
-
-  async function syncGamePushStore() {
+  async function syncPurchases() {
     if (!gp?.payments) return [];
     try {
       const owned = new Set();
@@ -290,6 +211,7 @@
       }
 
       const ids = Array.from(owned);
+      // Authoritative sync: always pass ids (even []) so stale localStorage flags are cleared on platform
       callbacks.onPurchases?.(ids, true);
       return ids;
     } catch {
@@ -297,82 +219,43 @@
     }
   }
 
-  async function syncPurchases() {
-    if (mode === "pikabu") return syncPikabuStore();
-    if (mode === "gamepush") return syncGamePushStore();
-    return [];
-  }
-
   async function init(opts = {}) {
     callbacks = { ...callbacks, ...opts };
     if (initPromise) return initPromise;
     initPromise = (async () => {
       try {
-        // 1. Try direct Pikabu Games SDK first when on Pikabu or when PkbSDK is present
-        const globalPkb = await waitForPikabuGlobal();
-        if (globalPkb) {
-          try {
-            const pkbInstance = await withTimeout(globalPkb.init(), 4500);
-            if (pkbInstance) {
-              pkb = pkbInstance;
-              mode = "pikabu";
-              initialized = true;
-
-              if (typeof pkb.on === "function") {
-                pkb.on("userAuthorized", async () => {
-                  const cloud = readCloud();
-                  if (cloud && callbacks.onCloudData) callbacks.onCloudData(cloud);
-                  await syncPikabuStore();
-                });
-              }
-
-              const cloud = readCloud();
-              if (cloud && callbacks.onCloudData) callbacks.onCloudData(cloud);
-              await syncPikabuStore();
-              if (startedNotified && typeof pkb.gameStarted === "function") {
-                try { pkb.gameStarted(); } catch {}
-              }
-              return true;
-            }
-          } catch {
-            // PkbSDK.init() fails outside Pikabu Games; fall through to GamePush
-          }
-        }
-
-        // 2. Fallback to GamePush SDK (GamePush Hosting / Sandbox / Distribution)
-        const gpInstance = await waitForGP();
-        if (gpInstance) {
-          if (gpInstance.ready) await withTimeout(gpInstance.ready, 6000);
-          gp = gpInstance;
-          mode = "gamepush";
+        const instance = await waitForGP();
+        if (!instance) {
           initialized = true;
+          return false;
+        }
+        if (instance.ready) {
+          await withTimeout(instance.ready, 6000);
+        }
+        gp = instance;
+        initialized = true;
 
-          if (typeof gp.on === "function") {
-            gp.on("pause", () => callbacks.onPauseAudio?.());
-            gp.on("resume", () => callbacks.onResumeAudio?.());
-          }
-          if (gp.player && typeof gp.player.on === "function") {
-            gp.player.on("sync", () => {
-              const cloud = readCloud();
-              if (cloud && callbacks.onCloudData) callbacks.onCloudData(cloud);
-            });
-          }
-
-          const cloud = readCloud();
-          if (cloud && callbacks.onCloudData) callbacks.onCloudData(cloud);
-          await syncGamePushStore();
-          if (startedNotified && typeof gp.gameStart === "function") {
-            try { gp.gameStart(); } catch {}
-          }
-          return true;
+        if (typeof gp.on === "function") {
+          gp.on("pause", () => callbacks.onPauseAudio?.());
+          gp.on("resume", () => callbacks.onResumeAudio?.());
+        }
+        if (gp.player && typeof gp.player.on === "function") {
+          gp.player.on("sync", () => {
+            const cloud = readCloud();
+            if (cloud && callbacks.onCloudData) callbacks.onCloudData(cloud);
+          });
         }
 
-        initialized = true;
-        return false;
+        const cloud = readCloud();
+        if (cloud && callbacks.onCloudData) callbacks.onCloudData(cloud);
+        await syncPurchases();
+
+        if (startedNotified && typeof gp.gameStart === "function") {
+          try { gp.gameStart(); } catch {}
+        }
+        return true;
       } catch {
         initialized = true;
-        mode = null;
-        pkb = null;
         gp = null;
         return false;
       }
@@ -382,103 +265,72 @@
 
   function gameStarted() {
     startedNotified = true;
-    if (mode === "pikabu" && pkb && typeof pkb.gameStarted === "function") {
-      try { pkb.gameStarted(); } catch {}
-    } else if (mode === "gamepush" && gp && typeof gp.gameStart === "function") {
+    if (gp && typeof gp.gameStart === "function") {
       try { gp.gameStart(); } catch {}
     }
   }
 
   async function showRewarded() {
     if (initPromise && !initialized) await initPromise;
-    if (mode === "pikabu" && pkb?.ads?.rewarded) {
-      callbacks.onPauseAudio?.();
-      try {
-        const rew = pkb.ads.rewarded;
-        if (!rew.isSupported) return { ok: false, usedPlatform: true, unavailable: true };
-        const can = typeof rew.canShow === "function" ? await rew.canShow() : true;
-        if (!can) return { ok: false, usedPlatform: true, unavailable: true };
-        const res = await rew.show();
-        const ok = res === true || res?.reward === true || res?.rewarded === true || res?.status === "rewarded";
-        return { ok, usedPlatform: true };
-      } catch {
-        return { ok: false, usedPlatform: true };
-      } finally {
-        callbacks.onResumeAudio?.();
-      }
+    if (!gp?.ads || typeof gp.ads.showRewardedVideo !== "function") {
+      return { ok: false, usedPlatform: false };
     }
-    if (mode === "gamepush" && gp?.ads && typeof gp.ads.showRewardedVideo === "function") {
-      if (gp.ads.isRewardedAvailable === false) return { ok: false, usedPlatform: true, unavailable: true };
-      callbacks.onPauseAudio?.();
-      try {
-        const res = await gp.ads.showRewardedVideo();
-        const ok = res === true || res?.success === true || res?.reward === true || res?.rewarded === true;
-        return { ok, usedPlatform: true };
-      } catch {
-        return { ok: false, usedPlatform: true };
-      } finally {
-        callbacks.onResumeAudio?.();
-      }
+    if (gp.ads.isRewardedAvailable === false) {
+      return { ok: false, usedPlatform: true, unavailable: true };
     }
-    return { ok: false, usedPlatform: false };
+    callbacks.onPauseAudio?.();
+    try {
+      const res = await gp.ads.showRewardedVideo();
+      const ok = res === true || res?.success === true || res?.reward === true || res?.rewarded === true;
+      return { ok, usedPlatform: true };
+    } catch {
+      return { ok: false, usedPlatform: true };
+    } finally {
+      callbacks.onResumeAudio?.();
+    }
   }
 
   async function purchase(productId) {
     if (!PRODUCTS[productId]) return { ok: false, usedPlatform: false, reason: "invalid" };
     if (initPromise && !initialized) await initPromise;
-
-    if (mode === "pikabu" && pkb?.store && typeof pkb.store.purchase === "function") {
-      callbacks.onPauseAudio?.();
-      try {
-        if (pkb.player && !pkb.player.isAuthorized && pkb.auth?.openAuthDialog) {
-          await pkb.auth.openAuthDialog();
-        }
-        const res = await pkb.store.purchase({ productId });
-        if (res?.reason === "NON_CONSUMABLE_ALREADY_OWNED") {
-          syncPikabuStore();
-          return { ok: true, usedPlatform: true, purchase: res?.purchase ?? null };
-        }
-        const ok = !!(res?.success && res?.purchase) || res === true || res?.success === true;
-        if (ok) return { ok: true, usedPlatform: true, purchase: res?.purchase ?? null };
-        const reason = res?.reason === "USER_UNAUTHORIZED" ? "unauthorized" : "cancelled";
-        return { ok: false, usedPlatform: true, reason };
-      } catch {
-        return { ok: false, usedPlatform: true, reason: "cancelled" };
-      } finally {
-        callbacks.onResumeAudio?.();
-      }
+    if (!gp?.payments || typeof gp.payments.purchase !== "function") {
+      // Allow local mock purchase ONLY when running standalone outside iframe (local dev preview)
+      if (!isInIframe()) return { ok: true, usedPlatform: false };
+      return { ok: false, usedPlatform: true, reason: "unavailable" };
     }
-
-    if (mode === "gamepush" && gp?.payments && typeof gp.payments.purchase === "function") {
-      if (gp.payments.isAvailable === false) return { ok: false, usedPlatform: true, reason: "unavailable" };
-      callbacks.onPauseAudio?.();
-      try {
-        const res = await gp.payments.purchase({ tag: productId });
-        const ok = res === true || res?.success === true || !!res?.purchase || !!res?.product ||
-          (typeof gp.payments.has === "function" && !!gp.payments.has(productId));
-        return { ok, usedPlatform: true, purchase: res?.purchase ?? null, reason: ok ? null : "cancelled" };
-      } catch (err) {
-        const msg = String(err?.message || err || "").toLowerCase();
-        const reason = msg.includes("unavail") || msg.includes("support") ? "unavailable" : "cancelled";
-        return { ok: false, usedPlatform: true, reason };
-      } finally {
-        callbacks.onResumeAudio?.();
-      }
+    if (gp.payments.isAvailable === false) {
+      return { ok: false, usedPlatform: true, reason: "unavailable" };
     }
-
-    // Allow local mock purchase ONLY when running standalone outside iframe (local dev / GitHub Pages preview)
-    if (!isInIframe()) return { ok: true, usedPlatform: false };
-    return { ok: false, usedPlatform: true, reason: "unavailable" };
+    callbacks.onPauseAudio?.();
+    try {
+      const res = await gp.payments.purchase({ tag: productId });
+      const ok = res === true || res?.success === true || !!res?.purchase || !!res?.product ||
+        (typeof gp.payments.has === "function" && !!gp.payments.has(productId));
+      return {
+        ok,
+        usedPlatform: true,
+        purchase: res?.purchase ?? null,
+        reason: ok ? null : "cancelled",
+      };
+    } catch (err) {
+      const msg = String(err?.message || err || "").toLowerCase();
+      const reason = msg.includes("unavail") || msg.includes("support") ? "unavailable" : "cancelled";
+      return { ok: false, usedPlatform: true, reason };
+    } finally {
+      callbacks.onResumeAudio?.();
+    }
   }
 
   function status() {
     return {
       initialized,
-      mode,
-      isPlatform: !!mode,
+      mode: gp ? "gamepush" : null,
+      isPlatform: !!gp,
       isInIframe: isInIframe(),
-      playerId: mode === "pikabu" ? (pkb?.player?.id ?? null) : (gp?.player?.id ?? null),
-      authorized: mode === "pikabu" ? !!pkb?.player?.isAuthorized : !!gp?.player?.isLoggedIn,
+      paymentsAvailable: !!(gp?.payments && gp.payments.isAvailable !== false),
+      platformType: gp?.platform?.type ?? null,
+      playerId: gp?.player?.id ?? null,
+      authorized: !!gp?.player?.isLoggedIn,
     };
   }
 
