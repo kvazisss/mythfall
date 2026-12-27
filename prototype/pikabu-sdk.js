@@ -14,6 +14,7 @@
 
   let mode = null; // "pikabu" | "gamepush" | null
   let pkb = null;
+  let pkbInitPromise = null;
   let gp = null;
   let initPromise = null;
   let initialized = false;
@@ -315,11 +316,13 @@
         const globalPkb = await waitForPikabuGlobal();
         if (globalPkb) {
           try {
-            const pkbInstance = await withTimeout(globalPkb.init(), 4500);
+            if (!pkbInitPromise) pkbInitPromise = Promise.resolve(globalPkb.init());
+            const pkbInstance = await withTimeout(pkbInitPromise, 12000);
             if (pkbInstance) {
               pkb = pkbInstance;
               mode = "pikabu";
               initialized = true;
+              console.info("[MythfallSDK] Initialized PkbSDK", { authorized: !!pkb.player?.isAuthorized });
 
               if (typeof pkb.on === "function") {
                 pkb.on("userAuthorized", async () => {
@@ -476,6 +479,7 @@
 
     // Allow local mock purchase ONLY when running standalone outside iframe (local dev / GitHub Pages preview)
     if (!isInIframe()) return { ok: true, usedPlatform: false };
+    console.warn("[MythfallSDK] Purchase unavailable", status(), { hasPkbGlobal: !!globalThis.PkbSDK, hasStore: !!pkb?.store });
     return { ok: false, usedPlatform: true, reason: "unavailable" };
   }
 
