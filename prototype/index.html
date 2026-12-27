@@ -42,5 +42,16 @@
       </div>
     </div>
   </main>
+  <script>
+    window.onGPInit = function (gp) {
+      window.__mythfallGP = gp;
+      if (typeof window.__mythfallOnGPInit === "function") {
+        window.__mythfallOnGPInit(gp);
+      }
+    };
+    if (!/pikabu\.ru/i.test(document.referrer || "") && !/pikabu\.ru/i.test(location.hostname || "")) {
+      ((s,c,o,r,e)=>{var f=0,p=0,t={},a=r.map(()=>new AbortController),l=u=>{t[u]=1;var d=c.createElement(o);d.async=1;d.src=u+e;d.onerror=()=>{d.remove();n()};var g=c.getElementsByTagName(o)[0];g.parentNode.insertBefore(d,g)},n=()=>{var u=r.find(u=>!t[u]);u&&l(u)},j=u=>{if(f)return;f=1;a.forEach(x=>x.abort());u?l(u):n()},q=()=>{++p>=r.length&&j()};r.forEach((u,i)=>s.fetch(u,{method:"HEAD",signal:a[i].signal}).then(x=>x.ok?j(u):q()).catch(q));s.setTimeout(j,5000)})(window,document,"script",atob("aHR0cHM6Ly9ncy5lcG9uZXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLmdhbWVwdXNoLmNvbS9maWxlcy9ncy9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLWV1LmdhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL2dhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcw==").split(","),"?projectId=36528&publicToken=2wqX2yOrLKKs5i3pxDBySz3PrwlVaeN9&callback=onGPInit");
+    }
+  </script>
 </body>
 </html>

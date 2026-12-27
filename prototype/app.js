@@ -101,9 +101,9 @@
   let cameraZoom = 1;
   const TUTORIAL_STAGE1_ZOOM = 1.18;
   function activeScale() { return display.scale * cameraZoom; }
-  // Dedicated QA entry. Its entire profile lives only in this page.
+  // Dedicated QA entry. Only active outside platform iframes so platform sandbox params never trigger it.
   const params = new URLSearchParams(location.search);
-  const stand = params.get("sandbox") === "1";
+  const stand = !pikabu?.status?.().isInIframe && params.get("sandbox") === "1";
   if (!stand && params.get("reset") === "1") {
     try { localStorage.removeItem(SAVE_KEY); } catch {}
     params.delete("reset");
@@ -117,6 +117,12 @@
   } catch {
     meta = game.profile();
     storageAvailable = false;
+  }
+  // Inside platform iframe, never trust cached localStorage purchase flags until SDK confirms real purchases
+  if (!stand && pikabu?.status?.().isInIframe) {
+    meta.noAds = false;
+    meta.premiumHeroes = {};
+    meta.premiumGods = {};
   }
   let run = null;
   let screen = "menu";
@@ -174,6 +180,22 @@
 
   let purchaseBusy = false;
   let rewardedBusy = false;
+  let shopNotice = null;
+  let shopNoticeTimer = null;
+  function setShopNotice(text, tone = "info") {
+    shopNotice = text ? { text, tone } : null;
+    if (shopNoticeTimer) { clearTimeout(shopNoticeTimer); shopNoticeTimer = null; }
+    if (text) {
+      shopNoticeTimer = setTimeout(() => {
+        shopNotice = null;
+        shopNoticeTimer = null;
+        renderOverlay(true);
+      }, 4000);
+    }
+  }
+  function productPrice(productId, fallback) {
+    return pikabu?.getPriceLabel?.(productId) || fallback;
+  }
   function applyProduct(productId) {
     const prod = pikabu?.PRODUCTS?.[productId];
     if (!prod) return false;
@@ -197,6 +219,15 @@
       if (res?.ok && applyProduct(productId)) {
         save(true);
         globalThis.MythfallAudio?.spend?.();
+        setShopNotice("Покупка успешно оформлена!", "ok");
+        renderOverlay(true);
+      } else {
+        const msg = res?.reason === "unauthorized"
+          ? "Войдите в аккаунт для совершения покупки"
+          : res?.reason === "unavailable"
+            ? "Платежи временно недоступны на этой площадке"
+            : "Покупка отменена";
+        setShopNotice(msg, "warn");
         renderOverlay(true);
       }
     } finally {
@@ -494,39 +525,47 @@
     const heroCards = premHeroes.map(item => {
       const h = heroes[item.id];
       const owned = isHeroUnlocked(item.id);
+      const priceLabel = productPrice("hero_" + item.id, item.price);
       return '<div class="shop-card' + (owned ? " owned" : "") + '">' +
         art("hero_" + item.id + "_portrait", "ui-portrait") +
         '<div class="shop-card-info"><div class="shop-card-title"><b>' + h.name + '</b><span class="shop-tag">Герой</span></div>' +
         '<div class="shop-card-desc">' + item.desc + '</div></div>' +
         (owned
           ? '<span class="shop-owned">Открыт</span>'
-          : '<button type="button" class="shop-buy" data-action="buy-hero" data-value="' + item.id + '">' + item.price + '</button>') +
+          : '<button type="button" class="shop-buy" data-action="buy-hero" data-value="' + item.id + '">' + priceLabel + '</button>') +
         '</div>';
     }).join("");
 
     const godCards = premGods.map(item => {
       const owned = unlockAll || !!meta.premiumGods?.[item.id];
+      const priceLabel = productPrice("god_" + item.id, item.price);
       return '<div class="shop-card' + (owned ? " owned" : "") + '">' +
         art("god_" + item.id + "_portrait", "ui-portrait") +
         '<div class="shop-card-info"><div class="shop-card-title"><b>' + item.name + '</b><span class="shop-tag god">Пантеон</span></div>' +
         '<div class="shop-card-desc">' + item.desc + '</div></div>' +
         (owned
           ? '<span class="shop-owned">Открыт</span>'
-          : '<button type="button" class="shop-buy" data-action="buy-god" data-value="' + item.id + '">' + item.price + '</button>') +
+          : '<button type="button" class="shop-buy" data-action="buy-god" data-value="' + item.id + '">' + priceLabel + '</button>') +
         '</div>';
     }).join("");
 
     const noAdsOwned = unlockAll || !!meta.noAds;
+    const noAdsPrice = productPrice("vip_noads", "89 ₽");
     const noAdsCard = '<div class="shop-card vip' + (noAdsOwned ? " owned" : "") + '">' +
       '<div class="shop-noads-icon">' + icon("menu_noads") + '</div>' +
       '<div class="shop-card-info"><div class="shop-card-title"><b>Отключить рекламу</b><span class="shop-tag vip">Бонус</span></div>' +
       '<div class="shop-card-desc">Мгновенные бонусы без просмотра рекламы: удвоение золота, дополнительные рероллы и воскрешение</div></div>' +
       (noAdsOwned
         ? '<span class="shop-owned">Активно</span>'
-        : '<button type="button" class="shop-buy" data-action="buy-noads">89 ₽</button>') +
+        : '<button type="button" class="shop-buy" data-action="buy-noads">' + noAdsPrice + '</button>') +
       '</div>';
 
+    const noticeHtml = shopNotice
+      ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>'
+      : "";
+
     const inner = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">МАГАЗИН</div></div>' +
+      noticeHtml +
       '<div class="shop-body rpg-scroll">' +
       '<div class="ach-section-head"><span>Премиум-герои</span><b>' + premHeroes.filter(x => isHeroUnlocked(x.id)).length + ' / 3</b></div>' +
       '<div class="shop-grid">' + heroCards + '</div>' +
@@ -671,7 +710,7 @@
         (unlocked
           ? button("flow-location", "Далее →", { primary: true })
           : heroUnlocks[selectedHero]?.premium
-            ? button("buy-hero", "★ Открыть (" + heroUnlocks[selectedHero].price + ")", { value: selectedHero, primary: true, noIcon: true })
+            ? button("buy-hero", "★ Открыть (" + productPrice("hero_" + selectedHero, heroUnlocks[selectedHero].price) + ")", { value: selectedHero, primary: true, noIcon: true })
             : button("flow-location", "🔒 " + heroUnlocks[selectedHero].text, { disabled: true })) +
         "</div></div></div>";
     } else if (current === "location") {
@@ -2269,11 +2308,19 @@
         difficulty = Math.min(difficulty, meta.difficulty);
         renderOverlay(true);
       },
-      onPurchases(ids) {
-        let changed = false;
+      onCatalog() {
+        renderOverlay(true);
+      },
+      onPurchases(ids, authoritative = false) {
+        if (authoritative) {
+          meta.noAds = false;
+          meta.premiumHeroes = {};
+          meta.premiumGods = {};
+        }
+        let changed = authoritative;
         for (const id of ids) if (applyProduct(id)) changed = true;
         if (changed) {
-          save(true);
+          try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch {}
           renderOverlay(true);
         }
       },

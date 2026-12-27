@@ -1461,6 +1461,20 @@ button.primary::after {
   font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
   color: #9df58b; background: rgba(72, 180, 70, 0.18); border: 1.5px solid rgba(130, 236, 118, 0.50);
 }
+.shop-notice {
+  margin: 0 0 8px; padding: 7px 12px; border-radius: 8px;
+  font-size: 12.5px; font-weight: 700; text-align: center;
+  border: 1px solid rgba(255, 213, 115, 0.45);
+  background: rgba(42, 30, 18, 0.85); color: #ffe39b;
+}
+.shop-notice.ok {
+  border-color: rgba(118, 224, 124, 0.55);
+  background: rgba(24, 58, 28, 0.85); color: #b4ffab;
+}
+.shop-notice.warn {
+  border-color: rgba(255, 166, 94, 0.55);
+  background: rgba(62, 34, 18, 0.85); color: #ffd0a0;
+}
 .meta-window .actions { margin-top: 14px; justify-content: center; flex: none; }
 .meta-bar.centered {
   justify-content: center; margin-bottom: 12px;
