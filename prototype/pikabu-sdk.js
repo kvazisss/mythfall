@@ -93,11 +93,12 @@
     });
   }
 
-  function formatProductPrice(prod) {
+  function formatProductPrice(prod, minorUnits = false) {
     if (!prod) return null;
     if (typeof prod.priceString === "string" && prod.priceString.trim()) return prod.priceString.trim();
-    const price = Number(prod.price ?? prod.amount);
-    if (!Number.isFinite(price) || price <= 0) return null;
+    const rawPrice = Number(prod.price ?? prod.amount);
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0) return null;
+    const price = minorUnits ? rawPrice / 100 : rawPrice;
     const sym = prod.currencySymbol || (prod.currency === "RUB" ? "₽" : prod.currency) || "₽";
     const numStr = Number.isInteger(price) ? String(price) : price.toFixed(2).replace(/\.00$/, "");
     return numStr + " " + sym;
@@ -209,7 +210,7 @@
           for (const p of products) {
             const id = p?.productId ?? p?.id;
             if (id && PRODUCTS[id]) {
-              const label = formatProductPrice(p);
+              const label = formatProductPrice(p, true);
               if (label && catalogPrices[id] !== label) {
                 catalogPrices[id] = label;
                 changed = true;

@@ -48,7 +48,8 @@ test("Pikabu SDK: authoritative purchase sync clears stale flags, loads prices, 
     },
     store: {
       getProducts: async () => [
-        { productId: "hero_berserker", price: 99, currency: "RUB" },
+        { productId: "hero_berserker", price: 9900, currency: "RUB" },
+        { productId: "god_frost", price: 6900, currency: "RUB" },
         { productId: "vip_noads", priceString: "89 ₽" },
       ],
       getPurchases: async () => [], // Clean account: zero purchases
