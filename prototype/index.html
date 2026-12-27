@@ -6,6 +6,7 @@
   <title>MYTHFALL · v0.0.4</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23180f14' d='M16 1 30 9v14l-14 8L2 23V9z'/%3E%3Cpath fill='%23f2c35c' d='M16 4 27 10.5v11L16 28 5 21.5v-11z'/%3E%3Cpath fill='%236b2c91' d='M16 7 24 12v8l-8 5-8-5v-8z'/%3E%3Cpath fill='%23fff2b2' d='M16 10l4 6-4 6-4-6z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <script async src="https://games.pikabu.ru/sdk/sdk.js"></script>
   <script defer src="pikabu-sdk.js"></script>
   <script defer src="achievements-data.js"></script>
   <script defer src="simulation.js"></script>
@@ -48,7 +49,9 @@
         window.__mythfallOnGPInit(gp);
       }
     };
-    ((s,c,o,r,e)=>{var f=0,p=0,t={},a=r.map(()=>new AbortController),l=u=>{t[u]=1;var d=c.createElement(o);d.async=1;d.src=u+e;d.onerror=()=>{d.remove();n()};var g=c.getElementsByTagName(o)[0];g.parentNode.insertBefore(d,g)},n=()=>{var u=r.find(u=>!t[u]);u&&l(u)},j=u=>{if(f)return;f=1;a.forEach(x=>x.abort());u?l(u):n()},q=()=>{++p>=r.length&&j()};r.forEach((u,i)=>s.fetch(u,{method:"HEAD",signal:a[i].signal}).then(x=>x.ok?j(u):q()).catch(q));s.setTimeout(j,5000)})(window,document,"script",atob("aHR0cHM6Ly9ncy5lcG9uZXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLmdhbWVwdXNoLmNvbS9maWxlcy9ncy9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLWV1LmdhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL2dhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcw==").split(","),"?projectId=36528&publicToken=2wqX2yOrLKKs5i3pxDBySz3PrwlVaeN9&callback=onGPInit");
+    if (!/pikabu\.ru/i.test(document.referrer || "") && !/pikabu\.ru/i.test(location.hostname || "")) {
+      ((s,c,o,r,e)=>{var f=0,p=0,t={},a=r.map(()=>new AbortController),l=u=>{t[u]=1;var d=c.createElement(o);d.async=1;d.src=u+e;d.onerror=()=>{d.remove();n()};var g=c.getElementsByTagName(o)[0];g.parentNode.insertBefore(d,g)},n=()=>{var u=r.find(u=>!t[u]);u&&l(u)},j=u=>{if(f)return;f=1;a.forEach(x=>x.abort());u?l(u):n()},q=()=>{++p>=r.length&&j()};r.forEach((u,i)=>s.fetch(u,{method:"HEAD",signal:a[i].signal}).then(x=>x.ok?j(u):q()).catch(q));s.setTimeout(j,5000)})(window,document,"script",atob("aHR0cHM6Ly9ncy5lcG9uZXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLmdhbWVwdXNoLmNvbS9maWxlcy9ncy9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL3MzLWV1LmdhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcyxodHRwczovL2dhbWVwdXNoLmNvbS9zZGsvZ2FtZS1zY29yZS5qcw==").split(","),"?projectId=36528&publicToken=2wqX2yOrLKKs5i3pxDBySz3PrwlVaeN9&callback=onGPInit");
+    }
   </script>
 </body>
 </html>
