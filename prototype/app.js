@@ -7,6 +7,7 @@
   const shaders = globalThis.MythfallShaders;
   const hudRenderer = globalThis.MythfallHud;
   const pikabu = globalThis.MythfallPikabu;
+  const demoMode = !!globalThis.__MYTHFALL_DEMO__;
   const graphics=visuals.options;
   const graphicsKey="mythfall.visual.v1";
   try {
@@ -49,7 +50,9 @@
   const menuIconsImage = new Image();
   if (menuIcons) menuIconsImage.src = "../public/assets/" + (menuIcons.folder ?? "icons") + "/" + menuIcons.image;
   const heroes = game.HEROES;
-  const gods = [["ignis", "Игнис"], ["nerea", "Нерея"], ["terra", "Терра"], ["zephyr", "Зефир"], ["frost", "Фрост"], ["volt", "Вольт"]];
+  const gods = demoMode
+    ? [["ignis", "Игнис"], ["nerea", "Нерея"], ["terra", "Терра"], ["zephyr", "Зефир"]]
+    : [["ignis", "Игнис"], ["nerea", "Нерея"], ["terra", "Терра"], ["zephyr", "Зефир"], ["frost", "Фрост"], ["volt", "Вольт"]];
   const passiveIcons = Object.fromEntries(game.PASSIVE_CATALOG.map(item => [item.id, item.icon ?? item.id]));
   const iconImage = new Image();
   if (atlas) iconImage.src = "../public/assets/icons/" + atlas.image;
@@ -118,8 +121,8 @@
     meta = game.profile();
     storageAvailable = false;
   }
-  // Inside platform iframe, never trust cached localStorage purchase flags until SDK confirms real purchases
-  if (!stand && pikabu?.status?.().isInIframe) {
+  // Inside platform iframe or itch.io demo, never trust cached localStorage purchase flags
+  if (!stand && (demoMode || pikabu?.status?.().isInIframe)) {
     meta.noAds = false;
     meta.premiumHeroes = {};
     meta.premiumGods = {};
@@ -135,7 +138,9 @@
   const TUTORIAL_KEY = "mythfall.tutorial.v1";
   const isTutorialDone = () => { try { return localStorage.getItem(TUTORIAL_KEY) === "done"; } catch { return false; } };
   const markTutorialDone = () => { if (stand) return; try { localStorage.setItem(TUTORIAL_KEY, "done"); } catch {} };
-  const heroOrder = ["knight", "archer", "mage", "druid", "berserker", "assassin", "necromancer"];
+  const heroOrder = demoMode
+    ? ["knight", "archer", "mage", "druid"]
+    : ["knight", "archer", "mage", "druid", "berserker", "assassin", "necromancer"];
   const heroUnlocks = {
     knight: { check: () => true, text: "Открыт сразу" },
     archer: { check: m => m.kills >= 1000, text: "1 000 убийств" },
@@ -668,7 +673,7 @@
           : '<div class="main-row-util">' +
             button("settings", "Настройки", { ghost: true, noIcon: true }) +
             button("tutorial-start", "Обучение", { ghost: true, noIcon: true }) + "</div>") +
-        '<button type="button" class="shop-btn" data-action="shop">' + icon("shop") + '<span class="button-label">Магазин</span></button>' +
+        (demoMode ? "" : '<button type="button" class="shop-btn" data-action="shop">' + icon("shop") + '<span class="button-label">Магазин</span></button>') +
         "</div></div>" +
         '<footer class="main-footer"><div class="profile-bar">' +
         '<div class="p-stat" title="Золото">' + icon("gold") + meta.gold + '</div>' +
@@ -879,8 +884,10 @@
             '<span class="reward-detail">' + rewardDetail(item) + "</span></span></button>";
         }).join("") + "</div>" +
         (shopNotice ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>' : "") +
-        actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }),
-          button("ad-reroll", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" }));
+        (demoMode
+          ? actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }))
+          : actions(button("reroll", "Обновить · " + run.rerolls, { disabled: !run.rerolls, icon: "reroll_free" }),
+            button("ad-reroll", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRerolls, { ghost: true, disabled: !run.adRerolls, icon: "reroll_rewarded" })));
     } else if (current === "pause") {
       const autoEntries = Object.entries(run.auto);
       let tabHtml = "";
@@ -941,7 +948,7 @@
         '<div class="p-menu-links">' +
         button("encyclopedia", "Кодекс", { icon: "chest" }) +
         button("records", "Достижения", { icon: "achievements" }) +
-        '<button type="button" class="shop-btn" data-action="shop">' + icon("shop") + '<span class="button-label">Магазин</span></button>' +
+        (demoMode ? "" : '<button type="button" class="shop-btn" data-action="shop">' + icon("shop") + '<span class="button-label">Магазин</span></button>') +
         (stand ? button("sandbox-open", "Тест", { noIcon: true }) : "") +
         '</div>' +
         '<footer class="p-foot">' + button("quit", "Выйти", { danger: true, noIcon: true }) +
@@ -954,9 +961,12 @@
         '<div class="res-tile">' + icon("menu_kills") + '<b>' + run.kills + '</b><span>Убийства</span></div>' +
         '</div>' +
         (shopNotice ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>' : "") +
-        actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
-          button("ad-revive", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRevives, { ghost: true, disabled: !run.adRevives }),
-          button("quit", "Завершить", { danger: true, noIcon: true }));
+        (demoMode
+          ? actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
+            button("quit", "Завершить", { danger: true, noIcon: true }))
+          : actions(button("revive", "Воскреснуть · " + run.freeRevives, { disabled: !run.freeRevives, primary: true }),
+            button("ad-revive", (meta.noAds ? "Без рекламы · " : "За рекламу · ") + run.adRevives, { ghost: true, disabled: !run.adRevives }),
+            button("quit", "Завершить", { danger: true, noIcon: true })));
     } else if (current === "chest") {
       const reward = run.reward;
       chestShownAt = performance.now();
@@ -982,7 +992,9 @@
         runReport() +
         (shopNotice ? '<div class="shop-notice ' + shopNotice.tone + '">' + shopNotice.text + '</div>' : "") +
         (run.claimed ? actions(button("menu", "Главное меню", { primary: true })) :
-          actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить золото (без рекламы)" : "Удвоить золото")));
+          demoMode
+            ? actions(button("claim", "Главное меню", { primary: true }))
+            : actions(button("claim", "Главное меню", { primary: true }), button("ad-gold", meta.noAds ? "Удвоить золото (без рекламы)" : "Удвоить золото")));
     } else if (current === "ad") {
       html = '<div class="kr-ribbon-wrap"><div class="kr-ribbon">ДОБРОВОЛЬНАЯ РЕКЛАМА</div></div>' +
         '<p class="modal-sub">Выберите тестовый исход просмотра. Награду выдаёт подтверждённый успех.</p>' +
@@ -1230,6 +1242,7 @@
         else if (!run) screen = "records";
         break;
       case "shop":
+        if (demoMode) break;
         if (run?.phase === "pause") pauseSub = "shop";
         else if (!run) screen = "shop";
         break;
@@ -1241,18 +1254,21 @@
         }
         break;
       case "buy-hero":
+        if (demoMode) break;
         if (value && heroUnlocks[value]?.premium) {
           runPurchase("hero_" + value);
           return;
         }
         break;
       case "buy-god":
+        if (demoMode) break;
         if (value === "frost" || value === "volt") {
           runPurchase("god_" + value);
           return;
         }
         break;
       case "buy-noads":
+        if (demoMode) break;
         runPurchase("vip_noads");
         return;
       case "flow-hero":
@@ -1572,13 +1588,13 @@
         if (run?.phase === "result" && !run.claimed) { game.claim(run, meta); save(); menu(); }
         break;
       case "ad-reroll":
-        if (run?.phase === "level" && run.adRerolls) { runRewarded("reroll"); return; }
+        if (!demoMode && run?.phase === "level" && run.adRerolls) { runRewarded("reroll"); return; }
         break;
       case "ad-revive":
-        if (run?.phase === "death" && run.adRevives) { runRewarded("revive"); return; }
+        if (!demoMode && run?.phase === "death" && run.adRevives) { runRewarded("revive"); return; }
         break;
       case "ad-gold":
-        if (run?.phase === "result" && !run.claimed) { runRewarded("gold"); return; }
+        if (!demoMode && run?.phase === "result" && !run.claimed) { runRewarded("gold"); return; }
         break;
       case "ad-success":
         if (ad === "reroll") game.reroll(run, true);
